@@ -31,6 +31,7 @@ add_library(h3d_render STATIC
   src/render/mesh.cpp
   src/render/mesh_gen.cpp
   src/render/shader.cpp
+  src/render/text.cpp
   src/render/texture.cpp
   src/render/renderer.cpp
 )
