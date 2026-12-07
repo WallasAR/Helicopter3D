@@ -1,0 +1,6 @@
+{
+  "_note": "Valores iniciais de tuning (hp/range/fire do plano; damage/speed/score são sugestões). Ajustar sem recompilar.",
+  "turret":  { "hp": 40, "range_m": 50, "fire_interval_s": 1.0, "damage": 6,  "flying": false, "speed_mps": 0,  "score": 150, "sfx_fire": "mg_shot",   "sfx_death": "explosion_small" },
+  "aa_tank": { "hp": 60, "range_m": 60, "fire_interval_s": 1.2, "damage": 10, "flying": false, "speed_mps": 4,  "score": 300, "sfx_fire": "mg_shot",   "sfx_death": "explosion_large" },
+  "drone":   { "hp": 20, "range_m": 35, "fire_interval_s": 0.8, "damage": 4,  "flying": true,  "speed_mps": 12, "score": 120, "sfx_fire": "mg_shot",   "sfx_death": "explosion_small" }
+}

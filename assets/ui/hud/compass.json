@@ -1,0 +1,7 @@
+{
+  "w": 360,
+  "h": 14,
+  "deg_per_px": 1,
+  "north_x": 0,
+  "note": "Standalone texture, wrap=REPEAT on S. Show a 120px window centered on heading."
+}

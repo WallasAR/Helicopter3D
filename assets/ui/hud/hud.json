@@ -1,0 +1,203 @@
+{
+  "size": [
+    256,
+    141
+  ],
+  "sprites": {
+    "crosshair": {
+      "x": 1,
+      "y": 1,
+      "w": 17,
+      "h": 17
+    },
+    "crosshair_hit": {
+      "x": 19,
+      "y": 1,
+      "w": 17,
+      "h": 17
+    },
+    "lock_searching": {
+      "x": 37,
+      "y": 1,
+      "w": 34,
+      "h": 34
+    },
+    "lock_locked": {
+      "x": 72,
+      "y": 1,
+      "w": 34,
+      "h": 34
+    },
+    "bar_frame": {
+      "x": 107,
+      "y": 1,
+      "w": 66,
+      "h": 10
+    },
+    "bar_fill_fuel": {
+      "x": 174,
+      "y": 1,
+      "w": 64,
+      "h": 6,
+      "note": "Crop horizontally by value (0..64px); draw inside bar_frame at +1,+2"
+    },
+    "bar_fill_health": {
+      "x": 1,
+      "y": 36,
+      "w": 64,
+      "h": 6,
+      "note": "Crop horizontally by value (0..64px); draw inside bar_frame at +1,+2"
+    },
+    "bar_fill_danger": {
+      "x": 66,
+      "y": 36,
+      "w": 64,
+      "h": 6,
+      "note": "Crop horizontally by value (0..64px); draw inside bar_frame at +1,+2"
+    },
+    "bar_fill_ammo": {
+      "x": 131,
+      "y": 36,
+      "w": 64,
+      "h": 6,
+      "note": "Crop horizontally by value (0..64px); draw inside bar_frame at +1,+2"
+    },
+    "icon_fuel": {
+      "x": 196,
+      "y": 36,
+      "w": 12,
+      "h": 14
+    },
+    "icon_ammo": {
+      "x": 209,
+      "y": 36,
+      "w": 12,
+      "h": 14
+    },
+    "icon_missile": {
+      "x": 222,
+      "y": 36,
+      "w": 18,
+      "h": 11
+    },
+    "icon_health": {
+      "x": 241,
+      "y": 36,
+      "w": 11,
+      "h": 10
+    },
+    "icon_star": {
+      "x": 1,
+      "y": 51,
+      "w": 13,
+      "h": 13
+    },
+    "icon_target": {
+      "x": 15,
+      "y": 51,
+      "w": 14,
+      "h": 14
+    },
+    "icon_pad": {
+      "x": 30,
+      "y": 51,
+      "w": 14,
+      "h": 14
+    },
+    "icon_enemy": {
+      "x": 45,
+      "y": 51,
+      "w": 14,
+      "h": 14
+    },
+    "medal_bronze": {
+      "x": 60,
+      "y": 51,
+      "w": 16,
+      "h": 18
+    },
+    "medal_silver": {
+      "x": 77,
+      "y": 51,
+      "w": 16,
+      "h": 18
+    },
+    "medal_gold": {
+      "x": 94,
+      "y": 51,
+      "w": 16,
+      "h": 18
+    },
+    "objective_arrow": {
+      "x": 111,
+      "y": 51,
+      "w": 18,
+      "h": 18
+    },
+    "objective_arrow_danger": {
+      "x": 130,
+      "y": 51,
+      "w": 18,
+      "h": 18
+    },
+    "blip_enemy": {
+      "x": 149,
+      "y": 51,
+      "w": 3,
+      "h": 3
+    },
+    "blip_objective": {
+      "x": 153,
+      "y": 51,
+      "w": 3,
+      "h": 3
+    },
+    "blip_pad": {
+      "x": 157,
+      "y": 51,
+      "w": 3,
+      "h": 3
+    },
+    "blip_player": {
+      "x": 161,
+      "y": 51,
+      "w": 7,
+      "h": 7
+    },
+    "radar_frame": {
+      "x": 169,
+      "y": 51,
+      "w": 64,
+      "h": 64,
+      "note": "Semi-transparent background (alpha)"
+    },
+    "panel_9slice": {
+      "x": 1,
+      "y": 116,
+      "w": 24,
+      "h": 24,
+      "nine_slice": 6
+    },
+    "button_normal": {
+      "x": 26,
+      "y": 116,
+      "w": 24,
+      "h": 16,
+      "nine_slice": 5
+    },
+    "button_hover": {
+      "x": 51,
+      "y": 116,
+      "w": 24,
+      "h": 16,
+      "nine_slice": 5
+    },
+    "button_pressed": {
+      "x": 76,
+      "y": 116,
+      "w": 24,
+      "h": 16,
+      "nine_slice": 5
+    }
+  }
+}

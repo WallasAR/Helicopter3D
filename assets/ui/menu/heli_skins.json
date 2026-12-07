@@ -1,0 +1,39 @@
+{
+  "size": [
+    330,
+    34
+  ],
+  "sprites": {
+    "skin_green": {
+      "x": 1,
+      "y": 1,
+      "w": 64,
+      "h": 32
+    },
+    "skin_desert": {
+      "x": 66,
+      "y": 1,
+      "w": 64,
+      "h": 32
+    },
+    "skin_urban": {
+      "x": 131,
+      "y": 1,
+      "w": 64,
+      "h": 32
+    },
+    "skin_rescue": {
+      "x": 196,
+      "y": 1,
+      "w": 64,
+      "h": 32
+    },
+    "skin_blackops": {
+      "x": 261,
+      "y": 1,
+      "w": 64,
+      "h": 32
+    }
+  },
+  "note": "Side-view thumbnails for the skin/upgrade menu."
+}

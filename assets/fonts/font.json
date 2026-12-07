@@ -1,0 +1,11 @@
+{
+  "cell_w": 6,
+  "cell_h": 10,
+  "columns": 16,
+  "rows": 12,
+  "advance": 6,
+  "line_height": 10,
+  "baseline": 8,
+  "index": "ascii 32..127 -> cell = cp-32; latin1 160..255 -> cell = (cp-160)+96",
+  "note": "White glyphs on transparent: tint in shader. Lowercase renders as uppercase."
+}

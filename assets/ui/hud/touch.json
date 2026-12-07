@@ -1,0 +1,33 @@
+{
+  "size": [
+    160,
+    50
+  ],
+  "sprites": {
+    "joystick_base": {
+      "x": 1,
+      "y": 1,
+      "w": 48,
+      "h": 48
+    },
+    "joystick_knob": {
+      "x": 50,
+      "y": 1,
+      "w": 22,
+      "h": 22
+    },
+    "btn_round": {
+      "x": 73,
+      "y": 1,
+      "w": 30,
+      "h": 30
+    },
+    "btn_round_pressed": {
+      "x": 104,
+      "y": 1,
+      "w": 30,
+      "h": 30
+    }
+  },
+  "note": "Tint buttons in shader; draw labels with fonts/font"
+}

@@ -1,0 +1,146 @@
+{
+  "tile_size": 32,
+  "columns": 4,
+  "size": [
+    128,
+    128
+  ],
+  "tiles": {
+    "skin_green": {
+      "col": 0,
+      "row": 0,
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "skin_desert": {
+      "col": 1,
+      "row": 0,
+      "x": 32,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "skin_urban": {
+      "col": 2,
+      "row": 0,
+      "x": 64,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "skin_rescue": {
+      "col": 3,
+      "row": 0,
+      "x": 96,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "skin_blackops": {
+      "col": 0,
+      "row": 1,
+      "x": 0,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "glass": {
+      "col": 1,
+      "row": 1,
+      "x": 32,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "metal_dark": {
+      "col": 2,
+      "row": 1,
+      "x": 64,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "metal_light": {
+      "col": 3,
+      "row": 1,
+      "x": 96,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "rotor_blade": {
+      "col": 0,
+      "row": 2,
+      "x": 0,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "rubber": {
+      "col": 1,
+      "row": 2,
+      "x": 32,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "light_red": {
+      "col": 2,
+      "row": 2,
+      "x": 64,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "light_green": {
+      "col": 3,
+      "row": 2,
+      "x": 96,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "light_white": {
+      "col": 0,
+      "row": 3,
+      "x": 0,
+      "y": 96,
+      "w": 32,
+      "h": 32
+    },
+    "enemy_olive": {
+      "col": 1,
+      "row": 3,
+      "x": 32,
+      "y": 96,
+      "w": 32,
+      "h": 32
+    },
+    "enemy_sand": {
+      "col": 2,
+      "row": 3,
+      "x": 64,
+      "y": 96,
+      "w": 32,
+      "h": 32
+    },
+    "enemy_dark": {
+      "col": 3,
+      "row": 3,
+      "x": 96,
+      "y": 96,
+      "w": 32,
+      "h": 32
+    }
+  },
+  "heli_skins": [
+    "skin_green",
+    "skin_desert",
+    "skin_urban",
+    "skin_rescue",
+    "skin_blackops"
+  ],
+  "note": "Map each primitive group of the helicopter model to one tile (box-mapped UVs). Skins swap only the body tile."
+}

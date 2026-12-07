@@ -1,0 +1,386 @@
+{
+  "sample_rate": 44100,
+  "format": "wav mono 16-bit",
+  "groups": {
+    "mg_shot": [
+      "mg_shot_1",
+      "mg_shot_2",
+      "mg_shot_3"
+    ],
+    "hit_metal": [
+      "hit_metal_1",
+      "hit_metal_2",
+      "hit_metal_3"
+    ]
+  },
+  "sounds": {
+    "turbine_loop": {
+      "file": "audio/sfx/turbine_loop.wav",
+      "category": "engine",
+      "loop": true,
+      "duration_s": 1.0,
+      "volume": 0.8,
+      "usage": "Camada da turbina; playback rate 0.7..1.5 conforme o acelerador."
+    },
+    "rotor_chop_loop": {
+      "file": "audio/sfx/rotor_chop_loop.wav",
+      "category": "engine",
+      "loop": true,
+      "duration_s": 1.0,
+      "volume": 0.8,
+      "usage": "Camada do rotor (whop-whop); rate segue a RPM do rotor e a velocidade."
+    },
+    "wind_loop": {
+      "file": "audio/sfx/wind_loop.wav",
+      "category": "ambient",
+      "loop": true,
+      "duration_s": 2.0,
+      "volume": 0.5,
+      "usage": "Vento; volume proporcional à velocidade/altitude."
+    },
+    "missile_flight_loop": {
+      "file": "audio/sfx/missile_flight_loop.wav",
+      "category": "weapon",
+      "loop": true,
+      "duration_s": 1.0,
+      "volume": 0.9,
+      "usage": "Rastro do míssil em voo (volume por distância)."
+    },
+    "lock_tone_loop": {
+      "file": "audio/sfx/lock_tone_loop.wav",
+      "category": "alert",
+      "loop": true,
+      "duration_s": 0.25,
+      "volume": 0.55,
+      "usage": "Tom contínuo com o alvo travado (lock-on)."
+    },
+    "warning_siren": {
+      "file": "audio/sfx/warning_siren.wav",
+      "category": "alert",
+      "loop": true,
+      "duration_s": 0.8,
+      "volume": 0.55,
+      "usage": "Sirene de perigo (vida crítica/queda iminente)."
+    },
+    "engine_start": {
+      "file": "audio/sfx/engine_start.wav",
+      "category": "engine",
+      "loop": false,
+      "duration_s": 3.4,
+      "volume": 0.8,
+      "usage": "Partida do motor (~3,4 s); crossfade para turbine_loop + rotor_chop_loop."
+    },
+    "engine_stop": {
+      "file": "audio/sfx/engine_stop.wav",
+      "category": "engine",
+      "loop": false,
+      "duration_s": 2.6,
+      "volume": 0.8,
+      "usage": "Desligamento do motor (~2,6 s)."
+    },
+    "mg_shot_1": {
+      "file": "audio/sfx/mg_shot_1.wav",
+      "category": "weapon",
+      "loop": false,
+      "duration_s": 0.22,
+      "volume": 0.9,
+      "usage": "Tiro da metralhadora; sortear variante + pitch.",
+      "pitch_range": [
+        0.95,
+        1.06
+      ]
+    },
+    "mg_shot_2": {
+      "file": "audio/sfx/mg_shot_2.wav",
+      "category": "weapon",
+      "loop": false,
+      "duration_s": 0.22,
+      "volume": 0.9,
+      "usage": "Tiro da metralhadora; sortear variante + pitch.",
+      "pitch_range": [
+        0.95,
+        1.06
+      ]
+    },
+    "mg_shot_3": {
+      "file": "audio/sfx/mg_shot_3.wav",
+      "category": "weapon",
+      "loop": false,
+      "duration_s": 0.22,
+      "volume": 0.9,
+      "usage": "Tiro da metralhadora; sortear variante + pitch.",
+      "pitch_range": [
+        0.95,
+        1.06
+      ]
+    },
+    "missile_launch": {
+      "file": "audio/sfx/missile_launch.wav",
+      "category": "weapon",
+      "loop": false,
+      "duration_s": 1.6,
+      "volume": 0.9,
+      "usage": "Disparo de míssil."
+    },
+    "explosion_small": {
+      "file": "audio/sfx/explosion_small.wav",
+      "category": "explosion",
+      "loop": false,
+      "duration_s": 1.1,
+      "volume": 1.0,
+      "usage": "Explosão pequena (inimigos leves, drone).",
+      "pitch_range": [
+        0.92,
+        1.08
+      ]
+    },
+    "explosion_large": {
+      "file": "audio/sfx/explosion_large.wav",
+      "category": "explosion",
+      "loop": false,
+      "duration_s": 2.2,
+      "volume": 1.0,
+      "usage": "Explosão grande (tanque, torre, míssil em solo).",
+      "pitch_range": [
+        0.92,
+        1.05
+      ]
+    },
+    "crash": {
+      "file": "audio/sfx/crash.wav",
+      "category": "explosion",
+      "loop": false,
+      "duration_s": 2.6,
+      "volume": 1.0,
+      "usage": "Queda/destruição do helicóptero do jogador."
+    },
+    "hit_metal_1": {
+      "file": "audio/sfx/hit_metal_1.wav",
+      "category": "impact",
+      "loop": false,
+      "duration_s": 0.3,
+      "volume": 0.9,
+      "usage": "Projétil acertando metal/inimigo.",
+      "pitch_range": [
+        0.95,
+        1.08
+      ]
+    },
+    "hit_metal_2": {
+      "file": "audio/sfx/hit_metal_2.wav",
+      "category": "impact",
+      "loop": false,
+      "duration_s": 0.3,
+      "volume": 0.9,
+      "usage": "Projétil acertando metal/inimigo.",
+      "pitch_range": [
+        0.95,
+        1.08
+      ]
+    },
+    "hit_metal_3": {
+      "file": "audio/sfx/hit_metal_3.wav",
+      "category": "impact",
+      "loop": false,
+      "duration_s": 0.3,
+      "volume": 0.9,
+      "usage": "Projétil acertando metal/inimigo.",
+      "pitch_range": [
+        0.95,
+        1.08
+      ]
+    },
+    "hit_ground": {
+      "file": "audio/sfx/hit_ground.wav",
+      "category": "impact",
+      "loop": false,
+      "duration_s": 0.2,
+      "volume": 0.9,
+      "usage": "Projétil/míssil no chão.",
+      "pitch_range": [
+        0.9,
+        1.1
+      ]
+    },
+    "splash": {
+      "file": "audio/sfx/splash.wav",
+      "category": "impact",
+      "loop": false,
+      "duration_s": 0.7,
+      "volume": 0.9,
+      "usage": "Impacto na água."
+    },
+    "touchdown": {
+      "file": "audio/sfx/touchdown.wav",
+      "category": "impact",
+      "loop": false,
+      "duration_s": 0.4,
+      "volume": 0.9,
+      "usage": "Pouso (volume por velocidade vertical)."
+    },
+    "player_hit": {
+      "file": "audio/sfx/player_hit.wav",
+      "category": "impact",
+      "loop": false,
+      "duration_s": 0.3,
+      "volume": 0.9,
+      "usage": "Jogador atingido.",
+      "pitch_range": [
+        0.95,
+        1.05
+      ]
+    },
+    "warning_beep": {
+      "file": "audio/sfx/warning_beep.wav",
+      "category": "alert",
+      "loop": false,
+      "duration_s": 0.21,
+      "volume": 0.55,
+      "usage": "Bipe duplo: pouco combustível/munição."
+    },
+    "lock_search": {
+      "file": "audio/sfx/lock_search.wav",
+      "category": "alert",
+      "loop": false,
+      "duration_s": 0.09,
+      "volume": 0.55,
+      "usage": "Bipe de busca de alvo (repetir ~2,5x/s)."
+    },
+    "checkpoint": {
+      "file": "audio/sfx/checkpoint.wav",
+      "category": "alert",
+      "loop": false,
+      "duration_s": 0.6,
+      "volume": 0.55,
+      "usage": "Anel/checkpoint coletado."
+    },
+    "ammo_reload": {
+      "file": "audio/sfx/ammo_reload.wav",
+      "category": "pickup",
+      "loop": false,
+      "duration_s": 0.55,
+      "volume": 0.7,
+      "usage": "Recarga de munição no helipad."
+    },
+    "repair": {
+      "file": "audio/sfx/repair.wav",
+      "category": "pickup",
+      "loop": false,
+      "duration_s": 0.7,
+      "volume": 0.7,
+      "usage": "Reparo no helipad."
+    },
+    "pad_refuel": {
+      "file": "audio/sfx/pad_refuel.wav",
+      "category": "pickup",
+      "loop": false,
+      "duration_s": 0.9,
+      "volume": 0.7,
+      "usage": "Reabastecimento no helipad (arpejo; tocar 1x por tick de 1 s)."
+    },
+    "rescue_pickup": {
+      "file": "audio/sfx/rescue_pickup.wav",
+      "category": "pickup",
+      "loop": false,
+      "duration_s": 0.38,
+      "volume": 0.7,
+      "usage": "Sobrevivente resgatado."
+    },
+    "objective_complete": {
+      "file": "audio/sfx/objective_complete.wav",
+      "category": "jingle",
+      "loop": false,
+      "duration_s": 0.4,
+      "volume": 0.55,
+      "usage": "Objetivo concluído."
+    },
+    "score_tick": {
+      "file": "audio/sfx/score_tick.wav",
+      "category": "ui",
+      "loop": false,
+      "duration_s": 0.04,
+      "volume": 0.45,
+      "usage": "Tick de pontuação."
+    },
+    "combo_up": {
+      "file": "audio/sfx/combo_up.wav",
+      "category": "ui",
+      "loop": false,
+      "duration_s": 0.34,
+      "volume": 0.45,
+      "usage": "Combo aumentou (variar pitch +1 semitom por nível)."
+    },
+    "medal": {
+      "file": "audio/sfx/medal.wav",
+      "category": "jingle",
+      "loop": false,
+      "duration_s": 0.59,
+      "volume": 0.55,
+      "usage": "Medalha concedida."
+    },
+    "perfect_landing": {
+      "file": "audio/sfx/perfect_landing.wav",
+      "category": "jingle",
+      "loop": false,
+      "duration_s": 0.51,
+      "volume": 0.55,
+      "usage": "Pouso perfeito."
+    },
+    "mission_complete": {
+      "file": "audio/sfx/mission_complete.wav",
+      "category": "jingle",
+      "loop": false,
+      "duration_s": 1.5,
+      "volume": 0.55,
+      "usage": "Missão concluída."
+    },
+    "mission_failed": {
+      "file": "audio/sfx/mission_failed.wav",
+      "category": "jingle",
+      "loop": false,
+      "duration_s": 1.55,
+      "volume": 0.55,
+      "usage": "Missão falhou."
+    },
+    "ui_move": {
+      "file": "audio/sfx/ui_move.wav",
+      "category": "ui",
+      "loop": false,
+      "duration_s": 0.04,
+      "volume": 0.45,
+      "usage": "Mover seleção no menu."
+    },
+    "ui_confirm": {
+      "file": "audio/sfx/ui_confirm.wav",
+      "category": "ui",
+      "loop": false,
+      "duration_s": 0.15,
+      "volume": 0.45,
+      "usage": "Confirmar."
+    },
+    "ui_back": {
+      "file": "audio/sfx/ui_back.wav",
+      "category": "ui",
+      "loop": false,
+      "duration_s": 0.15,
+      "volume": 0.45,
+      "usage": "Voltar/cancelar."
+    },
+    "ui_error": {
+      "file": "audio/sfx/ui_error.wav",
+      "category": "ui",
+      "loop": false,
+      "duration_s": 0.18,
+      "volume": 0.45,
+      "usage": "Ação inválida."
+    },
+    "ui_start": {
+      "file": "audio/sfx/ui_start.wav",
+      "category": "ui",
+      "loop": false,
+      "duration_s": 0.83,
+      "volume": 0.45,
+      "usage": "Início de missão."
+    }
+  }
+}
