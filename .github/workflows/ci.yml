@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main, remaster]
+  pull_request:
+
+jobs:
+  validate-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: python -m pip install pillow numpy
+      - name: Validate assets and maps
+        run: |
+          python tools/validate/validate_assets.py assets
+          python tools/validate/validate_map.py assets/maps/teste_01 assets
+
+  native-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libsdl2-dev
+      - name: Configure (native-release)
+        run: cmake --preset native-release
+      - name: Build (native-release)
+        run: cmake --build --preset native-release
+      - name: Run unit tests
+        run: ctest --preset native-release
+
+  web-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 'latest'
+      - name: Configure (web-release)
+        run: cmake --preset web-release
+      - name: Build (web-release)
+        run: cmake --build --preset web-release
+      - name: Verify dist artifacts
+        run: |
+          test -f dist/index.html
+          test -f dist/index.js
+          test -f dist/index.wasm
+          test -f dist/index.data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: helicopter3d-web
+          path: dist/

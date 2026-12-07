@@ -107,9 +107,12 @@ def main():
             if rel.startswith("audio/sfx/") and rel.endswith(".wav") and rel not in sfx_files_in_manifest:
                 err(rel, "WAV file not listed in audio/sfx/sfx.json")
 
-    # 3. Atlas/sheet .png <-> .json pairing & palette check
+    # 3. Atlas/sheet .png <-> .json pairing & palette check + shaders
     for rel in all_files:
         if rel.startswith("maps/"):
+            continue
+        if rel.startswith("shaders/") and (rel.endswith(".vert") or rel.endswith(".frag")):
+            referenced.add(rel)
             continue
         if rel.endswith(".png"):
             referenced.add(rel)

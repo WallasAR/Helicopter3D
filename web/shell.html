@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Helicopter3D Remaster</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0f1220;
+      color: #f4f4f0;
+      font-family: monospace;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f1220;
+    }
+    canvas#canvas {
+      display: block;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background: #1f2233;
+      outline: none;
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 18, 32, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      text-align: center;
+      padding: 24px;
+      z-index: 10;
+    }
+    #overlay.hidden { display: none; }
+    h1 {
+      font-size: clamp(20px, 4vw, 36px);
+      letter-spacing: 2px;
+      color: #ffd84a;
+      text-shadow: 3px 3px 0 #7a1f1f;
+    }
+    #status {
+      font-size: 14px;
+      color: #c9ccd8;
+      min-height: 20px;
+    }
+    #progress-wrap {
+      width: min(320px, 80vw);
+      height: 12px;
+      border: 2px solid #8a8ea3;
+      background: #1f2233;
+    }
+    #progress-bar {
+      width: 0%;
+      height: 100%;
+      background: #66a83f;
+      transition: width 0.1s linear;
+    }
+    #start-btn {
+      display: none;
+      padding: 12px 28px;
+      font-family: monospace;
+      font-size: 16px;
+      font-weight: bold;
+      color: #f4f4f0;
+      background: #3b7a35;
+      border: 2px solid #a3d15a;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+    #start-btn:hover { background: #66a83f; }
+    #start-btn:active { background: #25512b; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+    <div id="overlay">
+      <h1>HELICOPTER3D</h1>
+      <div id="status">Carregando...</div>
+      <div id="progress-wrap"><div id="progress-bar"></div></div>
+      <button id="start-btn" type="button">Clique para começar</button>
+    </div>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const progressWrap = document.getElementById('progress-wrap');
+    const progressBar = document.getElementById('progress-bar');
+    const startBtn = document.getElementById('start-btn');
+    const overlay = document.getElementById('overlay');
+    const canvas = document.getElementById('canvas');
+
+    function syncCanvasResolution() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(rect.width * dpr));
+      const h = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+    }
+
+    window.addEventListener('resize', syncCanvasResolution);
+
+    var Module = {
+      canvas: canvas,
+      setStatus: function(text) {
+        if (!text) {
+          statusEl.textContent = 'Pronto!';
+          return;
+        }
+        const m = text.match(/([^(]+)\((\d+(?:\.\d+)?)\/(\d+)\)/);
+        if (m) {
+          const pct = Math.round((parseFloat(m[2]) / parseFloat(m[3])) * 100);
+          progressBar.style.width = pct + '%';
+          statusEl.textContent = m[1].trim() + ' (' + pct + '%)';
+        } else {
+          statusEl.textContent = text;
+        }
+      },
+      onRuntimeInitialized: function() {
+        syncCanvasResolution();
+        progressWrap.style.display = 'none';
+        statusEl.textContent = 'Pronto para decolar';
+        startBtn.style.display = 'inline-block';
+      },
+      printErr: function(text) {
+        console.error(text);
+      }
+    };
+
+    startBtn.addEventListener('click', function() {
+      if (typeof Module.ccall === 'function') {
+        Module.ccall('h3d_unlock_audio', null, [], []);
+      }
+      overlay.classList.add('hidden');
+      syncCanvasResolution();
+      canvas.focus();
+    });
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

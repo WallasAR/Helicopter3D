@@ -1,0 +1,27 @@
+# Architecture & Engineering Decisions Log
+
+## 2026-12-07 — Phase 0: Toolchain, Dependencies, and Asset Layout
+
+### D001: Header-Only / Vendorized Core Dependencies
+- **Choice:** `glm` (1.0.1), `stb_image` (2.30), `nlohmann/json` (3.11.3), `miniaudio` (0.11.21), and `doctest` (2.4.11) pinned in `external/`.
+- **Rationale:** Keeps the build deterministic and fast across Windows MSVC, Linux CI, and Emscripten without requiring external package managers.
+
+### D002: SDL2 Provisioning (Native vs Emscripten)
+- **Choice:** Emscripten uses the built-in `-sUSE_SDL=2` port. Native builds first check `find_package(SDL2 CONFIG QUIET)` (fast on Linux CI with `libsdl2-dev`), and fall back to CMake `FetchContent` pinned to `release-2.30.11` (`SDL2-static`) when absent (e.g., Windows).
+- **Rationale:** Guarantees out-of-the-box builds on Windows without manual DLL installation while keeping Linux CI builds fast.
+
+### D003: Desktop OpenGL 3.3 Core Loader (`glad`) + Dual GLSL Preamble
+- **Choice:** Native builds include a minimal `glad` loader for OpenGL 3.3 Core (`external/glad/`), while Emscripten uses `<GLES3/gl3.h>`. Shaders use a tiny runtime/compile-time version preamble (`#version 300 es\nprecision mediump float;` on GLES3/WebGL2, `#version 330 core` on desktop GL 3.3).
+- **Rationale:** WebGL2 and OpenGL 3.3 Core share identical ES 3.00 / GLSL 330 syntax for our shaders (`in`/`out`, `layout(location = ...)`, `texture()`, no fixed-function builtins), avoiding ANGLE/EGL setup complexity on Windows/macOS while keeping 100% WebGL2 compliance.
+
+### D004: C++ Exceptions Disabled (`-fno-exceptions` / `/EHs-c-` optional) & `nlohmann/json`
+- **Choice:** Keep `nlohmann/json` configured with `JSON_NOEXCEPTION` (or `nlohmann::json::parse(..., nullptr, false)` non-throwing parse) in runtime code, returning `std::optional` / `Result<T>` for content errors.
+- **Rationale:** Aligns with rule 6 ("Preferir compilar sem exceções") and guarantees predictable error handling for invalid maps/manifests.
+
+### D005: Legacy Repo Archive & Asset Layout Adjustments
+- **Choice:** Copied original `Files/`, `README.md`, and `LICENSE` untouched to `legacy/`, added `legacy/Files/main_utf8.cpp` converted from Latin-1 to UTF-8, and removed the duplicate `Files/` directory from root on the `remaster` branch (preserving root `LICENSE`). Imported `helicopter3d_assets_v2` into `assets/` and updated references (`audio/sfx/`, `fonts/`, `ui/hud/`, `ui/menu/`) in `sfx.json`, `touch.json`, `tools/assetgen/`, `tools/validate/validate_map.py`, and `docs/`.
+- **Rationale:** Keeps `legacy/` strictly read-only, keeps runtime `assets/` free of documentation/previews/generators, and passes `validate_assets.py` + `validate_map.py` with zero errors or orphans.
+
+### D006: Windows Ninja + MSVC Environment Wrapper
+- **Choice:** `CMakePresets.json` defines `native-debug`, `native-release`, and `web-release` using Ninja. On Windows with VS 2019 BuildTools, native presets are invoked from a VS Developer environment (`vcvars64.bat`), and web presets use `D:/opt/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake` (or `EMSCRIPTEN` toolchain via `emcmake cmake`).
+- **Rationale:** Keeps presets portable across Windows, Linux CI, and macOS without hardcoding machine-specific `C:/...` paths inside `CMakePresets.json`.
