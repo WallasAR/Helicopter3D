@@ -1,0 +1,23 @@
+# Build & distribution outputs
+build/
+dist/
+out/
+cmake-build-*/
+CMakeUserPresets.json
+
+# Original asset package (kept local as read-only backup)
+helicopter3d_assets_v2/
+
+# Prompt / local scratch
+*.user
+*.suo
+.vs/
+.vscode/
+.cache/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
