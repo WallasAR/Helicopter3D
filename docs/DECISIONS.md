@@ -25,3 +25,14 @@
 ### D006: Windows Ninja + MSVC Environment Wrapper
 - **Choice:** `CMakePresets.json` defines `native-debug`, `native-release`, and `web-release` using Ninja. On Windows with VS 2019 BuildTools, native presets are invoked from a VS Developer environment (`vcvars64.bat`), and web presets use `D:/opt/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake` (or `EMSCRIPTEN` toolchain via `emcmake cmake`).
 - **Rationale:** Keeps presets portable across Windows, Linux CI, and macOS without hardcoding machine-specific `C:/...` paths inside `CMakePresets.json`.
+
+## 2026-12-07 — Phase 1: Pixel-Art FBO, Cel Shading, and WebGL2 Stability
+
+### D007: Startup Heap Allocation for Large UI Batch Buffers + 256 KiB WASM Stack
+- **Choice:** Allocate `App` via `std::make_unique<h3d::App>()` in `main()`, size `BitmapFont` vertex buffers once during `init()`, and pass `-sSTACK_SIZE=262144` on Emscripten.
+- **Rationale:** Inline `std::array` buffers (~192 KiB) inside `App` overflowed Emscripten's default 64 KiB stack (`RuntimeError: memory access out of bounds`), while pre-sizing in `init()` preserves zero per-frame allocations.
+
+### D008: Explicit 1x1 White Texture & Post-Blit Unbind for WebGL2 Feedback-Loop Safety
+- **Choice:** Bind a 1x1 white `Texture2D` on `GL_TEXTURE0` for untextured passes (`u_use_texture == 0`) and unbind `GL_TEXTURE_2D` after blitting `offscreen_fbo_`.
+- **Rationale:** WebGL2/ANGLE rejects draw calls when the currently bound `sampler2D` on unit 0 points to the active framebuffer's color attachment from the previous frame's blit pass, even if dynamically branched out in GLSL.
+
