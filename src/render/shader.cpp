@@ -166,6 +166,13 @@ void ShaderProgram::set_float(const char* name, float value) const {
     }
 }
 
+void ShaderProgram::set_vec2(const char* name, const glm::vec2& value) const {
+    const GLint loc = glGetUniformLocation(program_, name);
+    if (loc >= 0) {
+        glUniform2fv(loc, 1, glm::value_ptr(value));
+    }
+}
+
 void ShaderProgram::set_vec3(const char* name, const glm::vec3& value) const {
     const GLint loc = glGetUniformLocation(program_, name);
     if (loc >= 0) {
