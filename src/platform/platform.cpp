@@ -64,6 +64,8 @@ struct Platform::Impl {
             } else if (ev.type == SDL_KEYDOWN) {
                 if (ev.key.keysym.sym == SDLK_ESCAPE) {
                     input.pause_pressed = true;
+                } else if (ev.key.keysym.sym == SDLK_F3 && ev.key.repeat == 0) {
+                    input.toggle_debug = true;
                 }
                 if (g_active_platform != nullptr && !g_active_platform->is_audio_unlocked()) {
                     g_active_platform->unlock_audio();
@@ -87,6 +89,18 @@ struct Platform::Impl {
         }
         if (keys[SDL_SCANCODE_A] != 0) {
             input.yaw_input -= 1.0f;
+        }
+        if (keys[SDL_SCANCODE_LEFT] != 0) {
+            input.cam_orbit -= 1.0f;
+        }
+        if (keys[SDL_SCANCODE_RIGHT] != 0) {
+            input.cam_orbit += 1.0f;
+        }
+        if (keys[SDL_SCANCODE_UP] != 0) {
+            input.cam_pitch += 1.0f;
+        }
+        if (keys[SDL_SCANCODE_DOWN] != 0) {
+            input.cam_pitch -= 1.0f;
         }
 
         int draw_w = 0;

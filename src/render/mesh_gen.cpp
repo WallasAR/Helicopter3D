@@ -47,12 +47,12 @@ void push_cap_fan(MeshData& out, float y, float radius, int segments, bool top,
         const auto i2 = static_cast<std::uint16_t>(center_idx + 2 + i);
         if (top) {
             out.indices.push_back(center_idx);
-            out.indices.push_back(i2);
             out.indices.push_back(i1);
+            out.indices.push_back(i2);
         } else {
             out.indices.push_back(center_idx);
-            out.indices.push_back(i1);
             out.indices.push_back(i2);
+            out.indices.push_back(i1);
         }
     }
 }

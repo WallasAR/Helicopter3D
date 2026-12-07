@@ -22,8 +22,15 @@ class App {
     Platform platform_;
     Renderer renderer_;
     FixedStepClock clock_;
-    float triangle_angle_ = 0.0f;
-    float prev_triangle_angle_ = 0.0f;
+
+    float scene_angle_ = 0.0f;
+    float prev_scene_angle_ = 0.0f;
+    float cam_orbit_ = 0.45f;
+    float prev_cam_orbit_ = 0.45f;
+    float cam_height_ = 4.5f;
+    float prev_cam_height_ = 4.5f;
+    float fps_smoothed_ = 60.0f;
+    bool show_debug_overlay_ = true;
 };
 
 } // namespace h3d

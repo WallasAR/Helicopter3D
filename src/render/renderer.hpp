@@ -2,12 +2,16 @@
 
 #include "core/math/types.hpp"
 #include "core/result.hpp"
+#include "render/camera.hpp"
+#include "render/fbo.hpp"
 #include "render/gl_api.hpp"
+#include "render/mesh.hpp"
 #include "render/shader.hpp"
+#include "render/text.hpp"
 
 namespace h3d {
 
-/// Phase 0 shader-based renderer (VAO + VBO, zero fixed-function GL).
+/// Phase 1 offscreen 320x180 cel-shaded renderer with GL_NEAREST integer scaling and debug overlay.
 class Renderer {
   public:
     Renderer() = default;
@@ -20,11 +24,29 @@ class Renderer {
     void shutdown();
 
     void render(const FrameSnapshot& snapshot, int drawable_width, int drawable_height);
+    int last_draw_calls() const {
+        return last_draw_calls_;
+    }
 
   private:
-    ShaderProgram triangle_shader_;
-    GLuint vao_ = 0;
-    GLuint vbo_ = 0;
+    ShaderProgram cel_shader_;
+    ShaderProgram blit_shader_;
+    ShaderProgram ui_shader_;
+
+    Framebuffer offscreen_fbo_;
+    BitmapFont debug_font_;
+    Camera camera_;
+
+    Mesh ground_mesh_;
+    Mesh box_mesh_;
+    Mesh cylinder_mesh_;
+    Mesh cone_mesh_;
+    Mesh sphere_mesh_;
+
+    GLuint blit_vao_ = 0;
+    GLuint blit_vbo_ = 0;
+
+    int last_draw_calls_ = 0;
     bool initialized_ = false;
 };
 
