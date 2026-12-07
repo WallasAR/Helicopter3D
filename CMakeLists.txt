@@ -27,12 +27,15 @@ h3d_apply_warnings(h3d_content)
 
 # 3. Renderer (GLES 3.0 / WebGL2 / Desktop GL 3.3 Core)
 add_library(h3d_render STATIC
+  src/render/fbo.cpp
+  src/render/mesh.cpp
   src/render/mesh_gen.cpp
   src/render/shader.cpp
+  src/render/texture.cpp
   src/render/renderer.cpp
 )
 target_include_directories(h3d_render PUBLIC "${CMAKE_SOURCE_DIR}/src")
-target_link_libraries(h3d_render PUBLIC h3d_core h3d_content h3d_glm)
+target_link_libraries(h3d_render PUBLIC h3d_core h3d_content h3d_glm h3d_stb)
 if(NOT EMSCRIPTEN)
   target_link_libraries(h3d_render PUBLIC h3d_glad)
 endif()

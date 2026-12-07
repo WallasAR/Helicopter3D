@@ -7,8 +7,8 @@ target_include_directories(h3d_glm SYSTEM INTERFACE "${CMAKE_SOURCE_DIR}/externa
 add_library(h3d_json INTERFACE)
 target_include_directories(h3d_json SYSTEM INTERFACE "${CMAKE_SOURCE_DIR}/external/nlohmann")
 
-add_library(h3d_stb INTERFACE)
-target_include_directories(h3d_stb SYSTEM INTERFACE "${CMAKE_SOURCE_DIR}/external/stb")
+add_library(h3d_stb STATIC "${CMAKE_SOURCE_DIR}/external/stb/stb_image_impl.c")
+target_include_directories(h3d_stb SYSTEM PUBLIC "${CMAKE_SOURCE_DIR}/external/stb")
 
 add_library(h3d_miniaudio STATIC "${CMAKE_SOURCE_DIR}/external/miniaudio/miniaudio_impl.c")
 target_include_directories(h3d_miniaudio SYSTEM PUBLIC "${CMAKE_SOURCE_DIR}/external/miniaudio")

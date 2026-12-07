@@ -152,6 +152,34 @@ void ShaderProgram::bind() const {
     glUseProgram(program_);
 }
 
+void ShaderProgram::set_int(const char* name, int value) const {
+    const GLint loc = glGetUniformLocation(program_, name);
+    if (loc >= 0) {
+        glUniform1i(loc, value);
+    }
+}
+
+void ShaderProgram::set_float(const char* name, float value) const {
+    const GLint loc = glGetUniformLocation(program_, name);
+    if (loc >= 0) {
+        glUniform1f(loc, value);
+    }
+}
+
+void ShaderProgram::set_vec3(const char* name, const glm::vec3& value) const {
+    const GLint loc = glGetUniformLocation(program_, name);
+    if (loc >= 0) {
+        glUniform3fv(loc, 1, glm::value_ptr(value));
+    }
+}
+
+void ShaderProgram::set_vec4(const char* name, const glm::vec4& value) const {
+    const GLint loc = glGetUniformLocation(program_, name);
+    if (loc >= 0) {
+        glUniform4fv(loc, 1, glm::value_ptr(value));
+    }
+}
+
 void ShaderProgram::set_mat4(const char* name, const glm::mat4& value) const {
     const GLint loc = glGetUniformLocation(program_, name);
     if (loc >= 0) {
