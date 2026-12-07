@@ -8,6 +8,7 @@
 #include "render/mesh.hpp"
 #include "render/shader.hpp"
 #include "render/text.hpp"
+#include "render/texture.hpp"
 
 namespace h3d {
 
@@ -35,6 +36,7 @@ class Renderer {
 
     Framebuffer offscreen_fbo_;
     BitmapFont debug_font_;
+    Texture2D white_tex_;
     Camera camera_;
 
     Mesh ground_mesh_;

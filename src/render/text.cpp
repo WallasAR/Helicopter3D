@@ -75,6 +75,9 @@ Result<void> BitmapFont::init(const std::string& png_path, const std::string& js
     }
     texture_ = std::move(tex_res.value());
 
+    constexpr std::uint8_t kWhitePixel[4] = {255, 255, 255, 255};
+    white_tex_ = Texture2D::from_rgba(kWhitePixel, 1, 1);
+
     glGenVertexArrays(1, &vao_);
     glGenBuffers(1, &vbo_);
 
@@ -96,6 +99,11 @@ Result<void> BitmapFont::init(const std::string& png_path, const std::string& js
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
+    rect_verts_.resize(kMaxQuads * 6);
+    text_verts_.resize(kMaxQuads * 6);
+    rect_vert_count_ = 0;
+    text_vert_count_ = 0;
+
     initialized_ = true;
     return Result<void>::ok();
 }
@@ -110,6 +118,9 @@ void BitmapFont::shutdown() {
         vao_ = 0;
     }
     texture_ = Texture2D{};
+    white_tex_ = Texture2D{};
+    rect_verts_.clear();
+    text_verts_.clear();
     rect_vert_count_ = 0;
     text_vert_count_ = 0;
     initialized_ = false;
@@ -201,6 +212,8 @@ void BitmapFont::flush(const ShaderProgram& ui_shader, int screen_w, int screen_
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
 
     if (rect_vert_count_ > 0) {
+        white_tex_.bind(GL_TEXTURE0);
+        ui_shader.set_int("u_tex", 0);
         ui_shader.set_int("u_use_texture", 0);
         glBufferSubData(GL_ARRAY_BUFFER, 0,
                         static_cast<GLsizeiptr>(rect_vert_count_ * sizeof(UiVertex)),

@@ -5,11 +5,11 @@
 #include "render/shader.hpp"
 #include "render/texture.hpp"
 
-#include <array>
 #include <cstddef>
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
 #include <string_view>
+#include <vector>
 
 namespace h3d {
 
@@ -43,6 +43,7 @@ class BitmapFont {
                    glm::vec4 color);
 
     Texture2D texture_;
+    Texture2D white_tex_;
     GLuint vao_ = 0;
     GLuint vbo_ = 0;
 
@@ -52,10 +53,10 @@ class BitmapFont {
     int advance_ = 6;
     int line_height_ = 10;
 
-    std::array<UiVertex, kMaxQuads * 6> rect_verts_{};
+    std::vector<UiVertex> rect_verts_;
     std::size_t rect_vert_count_ = 0;
 
-    std::array<UiVertex, kMaxQuads * 6> text_verts_{};
+    std::vector<UiVertex> text_verts_;
     std::size_t text_vert_count_ = 0;
 
     bool initialized_ = false;

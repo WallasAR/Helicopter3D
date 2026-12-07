@@ -67,6 +67,9 @@ Result<void> Renderer::init() {
         return font_res;
     }
 
+    constexpr std::uint8_t kWhitePixel[4] = {255, 255, 255, 255};
+    white_tex_ = Texture2D::from_rgba(kWhitePixel, 1, 1);
+
     // Build low-poly showcase primitives using Endesga/project 32-color palette tones.
     ground_mesh_ = Mesh::from_data(mesh_gen::make_plane(40.0f, 40.0f, 8, 8, hex_rgb(0x3b7a35U)));
     box_mesh_ = Mesh::from_data(mesh_gen::make_box({1.6f, 1.6f, 1.6f}, hex_rgb(0xe65a2eU)));
@@ -117,6 +120,7 @@ void Renderer::shutdown() {
     cylinder_mesh_ = Mesh{};
     cone_mesh_ = Mesh{};
     sphere_mesh_ = Mesh{};
+    white_tex_ = Texture2D{};
     debug_font_.shutdown();
     offscreen_fbo_.destroy();
     ui_shader_ = ShaderProgram{};
@@ -153,6 +157,8 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
     const glm::mat4 proj = camera_.projection_matrix(aspect);
 
     cel_shader_.bind();
+    white_tex_.bind(GL_TEXTURE0);
+    cel_shader_.set_int("u_tex", 0);
     cel_shader_.set_mat4("u_view", view);
     cel_shader_.set_mat4("u_proj", proj);
     cel_shader_.set_vec3("u_light_dir", glm::vec3(-0.45f, -0.80f, -0.40f));
@@ -220,6 +226,8 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
     glBindVertexArray(blit_vao_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glBindVertexArray(0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, 0);
     ++draws;
 
     last_draw_calls_ = draws;
