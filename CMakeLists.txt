@@ -27,6 +27,7 @@ h3d_apply_warnings(h3d_content)
 
 # 3. Renderer (GLES 3.0 / WebGL2 / Desktop GL 3.3 Core)
 add_library(h3d_render STATIC
+  src/render/mesh_gen.cpp
   src/render/shader.cpp
   src/render/renderer.cpp
 )
@@ -101,8 +102,9 @@ else()
   if(BUILD_TESTING)
     add_executable(h3d_tests
       tests/test_core.cpp
+      src/render/mesh_gen.cpp
     )
-    target_link_libraries(h3d_tests PRIVATE h3d_core h3d_content h3d_doctest)
+    target_link_libraries(h3d_tests PRIVATE h3d_core h3d_content h3d_glm h3d_doctest)
     h3d_apply_warnings(h3d_tests)
     add_test(NAME core_tests COMMAND h3d_tests)
   endif()

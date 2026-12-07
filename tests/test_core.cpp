@@ -3,9 +3,14 @@
 
 #include "content/asset_path.hpp"
 #include "core/math/types.hpp"
+#include "core/math/viewport.hpp"
 #include "core/result.hpp"
 #include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
+#include "render/mesh_gen.hpp"
+
+#include <cmath>
+#include <glm/geometric.hpp>
 
 TEST_CASE("Prng is deterministic for identical seeds") {
     h3d::Prng a(42ULL);
@@ -54,4 +59,70 @@ TEST_CASE("asset_path resolves normalized relative paths against assets root") {
     CHECK(h3d::assets_root() == "/assets");
     CHECK(h3d::asset_path("shaders/triangle.vert") == "/assets/shaders/triangle.vert");
     CHECK(h3d::asset_path("maps\\teste_01\\map.json") == "/assets/maps/teste_01/map.json");
+}
+
+TEST_CASE("compute_integer_viewport preserves integer scaling and centers bars") {
+    // Exact 3x of 320x180 -> 960x540
+    auto vp = h3d::compute_integer_viewport(960, 540, 320, 180);
+    CHECK(vp.scale == 3);
+    CHECK(vp.x == 0);
+    CHECK(vp.y == 0);
+    CHECK(vp.width == 960);
+    CHECK(vp.height == 540);
+
+    // 1000x700 -> scale 3 (960x540) with centered letterbox/pillarbox bars
+    vp = h3d::compute_integer_viewport(1000, 700, 320, 180);
+    CHECK(vp.scale == 3);
+    CHECK(vp.width == 960);
+    CHECK(vp.height == 540);
+    CHECK(vp.x == 20);
+    CHECK(vp.y == 80);
+
+    // 1920x1080 -> exact 6x
+    vp = h3d::compute_integer_viewport(1920, 1080, 320, 180);
+    CHECK(vp.scale == 6);
+    CHECK(vp.width == 1920);
+    CHECK(vp.height == 1080);
+
+    // Smaller than 320x180 falls back cleanly without clipping
+    vp = h3d::compute_integer_viewport(240, 180, 320, 180);
+    CHECK(vp.scale == 0);
+    CHECK(vp.width == 240);
+    CHECK(vp.height == 135);
+    CHECK(vp.y == 22);
+}
+
+TEST_CASE("mesh_gen builds valid indexed low-poly primitives") {
+    auto verify_mesh = [](const h3d::MeshData& m) {
+        REQUIRE(!m.vertices.empty());
+        REQUIRE(!m.indices.empty());
+        CHECK(m.indices.size() % 3 == 0);
+        for (const auto idx : m.indices) {
+            CHECK(idx < m.vertices.size());
+        }
+        for (const auto& v : m.vertices) {
+            CHECK(std::isfinite(v.pos.x));
+            CHECK(std::isfinite(v.pos.y));
+            CHECK(std::isfinite(v.pos.z));
+            const float nlen = glm::length(v.normal);
+            CHECK(nlen == doctest::Approx(1.0f).epsilon(0.01));
+        }
+    };
+
+    const auto box = h3d::mesh_gen::make_box({1.0f, 2.0f, 3.0f});
+    CHECK(box.vertices.size() == 24);
+    CHECK(box.indices.size() == 36);
+    verify_mesh(box);
+
+    const auto cyl = h3d::mesh_gen::make_cylinder(0.5f, 0.3f, 2.0f, 10);
+    verify_mesh(cyl);
+
+    const auto cone = h3d::mesh_gen::make_cone(0.6f, 1.5f, 10);
+    verify_mesh(cone);
+
+    const auto sphere = h3d::mesh_gen::make_sphere(1.0f, 10, 8);
+    verify_mesh(sphere);
+
+    const auto plane = h3d::mesh_gen::make_plane(20.0f, 20.0f, 4, 4);
+    verify_mesh(plane);
 }
