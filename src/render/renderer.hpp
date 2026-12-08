@@ -1,20 +1,22 @@
 #pragma once
 
+#include "content/map_loader.hpp"
 #include "core/math/types.hpp"
 #include "core/result.hpp"
 #include "render/camera.hpp"
 #include "render/fbo.hpp"
 #include "render/gl_api.hpp"
 #include "render/heli_model.hpp"
-#include "render/mesh.hpp"
 #include "render/shader.hpp"
+#include "render/sky.hpp"
 #include "render/sprites.hpp"
+#include "render/terrain.hpp"
 #include "render/text.hpp"
-#include "render/texture.hpp"
+#include "render/world_props.hpp"
 
 namespace h3d {
 
-/// Phase 2 offscreen 320x180 cel-shaded renderer with helicopter, chase camera, shadow, and dust.
+/// Phase 3 offscreen 320x180 pixel-art renderer with chunked terrain, sky, props, and helicopter.
 class Renderer {
   public:
     Renderer() = default;
@@ -24,6 +26,7 @@ class Renderer {
     Renderer& operator=(const Renderer&) = delete;
 
     Result<void> init();
+    Result<void> set_map(const MapData& map);
     void shutdown();
 
     void render(const FrameSnapshot& snapshot, int drawable_width, int drawable_height);
@@ -34,6 +37,7 @@ class Renderer {
   private:
     ShaderProgram cel_shader_;
     ShaderProgram sprite_shader_;
+    ShaderProgram sky_shader_;
     ShaderProgram blit_shader_;
     ShaderProgram ui_shader_;
 
@@ -41,14 +45,10 @@ class Renderer {
     BitmapFont debug_font_;
     SpriteBatch sprite_batch_;
     HeliModel heli_model_;
-    Texture2D white_tex_;
+    TerrainRenderer terrain_renderer_;
+    SkyRenderer sky_renderer_;
+    PropRenderer prop_renderer_;
     Camera camera_;
-
-    Mesh ground_mesh_;
-    Mesh pad_mesh_;
-    Mesh box_mesh_;
-    Mesh cylinder_mesh_;
-    Mesh cone_mesh_;
 
     GLuint blit_vao_ = 0;
     GLuint blit_vbo_ = 0;

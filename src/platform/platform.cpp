@@ -70,6 +70,14 @@ struct Platform::Impl {
                     input.toggle_engine = true;
                 } else if (ev.key.keysym.sym == SDLK_RETURN && ev.key.repeat == 0) {
                     input.reset_requested = true;
+                } else if (ev.key.keysym.sym == SDLK_TAB && ev.key.repeat == 0) {
+                    input.next_map = true;
+                } else if (ev.key.keysym.sym == SDLK_1 && ev.key.repeat == 0) {
+                    input.select_map_index = 0;
+                } else if (ev.key.keysym.sym == SDLK_2 && ev.key.repeat == 0) {
+                    input.select_map_index = 1;
+                } else if (ev.key.keysym.sym == SDLK_3 && ev.key.repeat == 0) {
+                    input.select_map_index = 2;
                 }
                 if (g_active_platform != nullptr && !g_active_platform->is_audio_unlocked()) {
                     g_active_platform->unlock_audio();

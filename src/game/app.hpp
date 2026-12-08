@@ -1,5 +1,6 @@
 #pragma once
 
+#include "content/map_loader.hpp"
 #include "core/flight/chase_camera.hpp"
 #include "core/flight/helicopter.hpp"
 #include "core/math/types.hpp"
@@ -10,9 +11,12 @@
 #include "platform/platform.hpp"
 #include "render/renderer.hpp"
 
+#include <string>
+#include <vector>
+
 namespace h3d {
 
-/// Top-level application coordinator connecting Platform, Core simulation, and Renderer.
+/// Top-level application coordinator connecting Platform, Core simulation, Content, and Renderer.
 class App {
   public:
     Result<void> init();
@@ -20,6 +24,7 @@ class App {
     void shutdown();
 
   private:
+    Result<void> load_map_by_index(std::size_t index);
     bool tick_and_render(float dt_s, const InputState& input, int draw_w, int draw_h);
     void step_simulation(const InputState& input);
 
@@ -27,9 +32,14 @@ class App {
     Renderer renderer_;
     FixedStepClock clock_;
     Prng rng_{1337ULL};
+    FlightTuning base_tuning_{};
     HelicopterSim heli_;
     ChaseCamera chase_cam_;
     ParticlePool particles_;
+
+    std::vector<std::string> available_maps_;
+    std::size_t current_map_index_ = 0;
+    MapData current_map_;
 
     float fps_smoothed_ = 60.0f;
     bool show_debug_overlay_ = true;
