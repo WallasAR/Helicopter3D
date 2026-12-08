@@ -1,6 +1,7 @@
 #pragma once
 
 #include "content/atlas_loader.hpp"
+#include "core/combat/combat.hpp"
 #include "core/result.hpp"
 #include "core/sim/particles.hpp"
 #include "render/gl_api.hpp"
@@ -22,10 +23,10 @@ struct SpriteVertex {
     glm::vec4 color{1.0f};
 };
 
-/// Zero-allocation 3D quad batch for ground blob shadows and camera-facing particle billboards.
+/// Zero-allocation 3D quad batch for ground shadows, particle billboards, and projectile tracers.
 class SpriteBatch {
   public:
-    static constexpr std::size_t kMaxQuads = 256;
+    static constexpr std::size_t kMaxQuads = 512;
 
     SpriteBatch() = default;
     ~SpriteBatch();
@@ -40,6 +41,7 @@ class SpriteBatch {
     void draw_blob_shadow(glm::vec3 ground_pos, float agl_m, float yaw_deg);
     void draw_particles(const ParticlePool& pool, const glm::vec3& cam_right,
                         const glm::vec3& cam_up);
+    void draw_projectile_tracers(const CombatSim& combat, const glm::vec3& cam_pos, float alpha);
 
     void flush(const ShaderProgram& sprite_shader, const glm::mat4& view, const glm::mat4& proj,
                const glm::vec3& fog_color, float fog_near, float fog_far, int& out_draw_calls);

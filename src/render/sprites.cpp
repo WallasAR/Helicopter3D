@@ -1,5 +1,6 @@
 #include "render/sprites.hpp"
 
+#include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 
 #include <algorithm>
@@ -118,27 +119,75 @@ void SpriteBatch::draw_particles(const ParticlePool& pool, const glm::vec3& cam_
         if (!p.active) {
             continue;
         }
-        const char* anim_name = "dust";
-        if (p.kind == ParticleKind::Explosion) {
-            anim_name = "explosion";
-        } else if (p.kind == ParticleKind::Smoke) {
-            anim_name = "smoke";
-        }
-        const SpriteAnim* anim = atlas_.find_anim(anim_name);
-        if (anim == nullptr || anim->frames.empty()) {
-            continue;
-        }
         const float progress = std::clamp(p.age_s / std::max(0.001f, p.lifetime_s), 0.0f, 0.999f);
-        const std::size_t frame_idx =
-            std::min(anim->frames.size() - 1,
-                     static_cast<std::size_t>(progress * static_cast<float>(anim->frames.size())));
-        const glm::vec4 uv = atlas_.uv_rect(anim->frames[frame_idx]);
+        glm::vec4 uv(0.0f, 0.0f, 1.0f, 1.0f);
+
+        if (p.kind == ParticleKind::Spark) {
+            const int frame = std::min(2, static_cast<int>(progress * 3.0f));
+            const char* name = (frame == 0) ? "spark_0" : ((frame == 1) ? "spark_1" : "spark_2");
+            uv = atlas_.uv_rect_named(name);
+        } else {
+            const char* anim_name = "dust";
+            if (p.kind == ParticleKind::Explosion) {
+                anim_name = "explosion";
+            } else if (p.kind == ParticleKind::Smoke) {
+                anim_name = "smoke";
+            } else if (p.kind == ParticleKind::Muzzle) {
+                anim_name = "muzzle";
+            }
+            const SpriteAnim* anim = atlas_.find_anim(anim_name);
+            if (anim == nullptr || anim->frames.empty()) {
+                continue;
+            }
+            const std::size_t frame_idx = std::min(
+                anim->frames.size() - 1,
+                static_cast<std::size_t>(progress * static_cast<float>(anim->frames.size())));
+            uv = atlas_.uv_rect(anim->frames[frame_idx]);
+        }
 
         const float hs = p.size_m * 0.5f;
         const glm::vec3 r = cam_right * hs;
         const glm::vec3 u = cam_up * hs;
         const glm::vec4 col(1.0f, 1.0f, 1.0f, 1.0f - progress * 0.45f);
         push_quad(p.pos - r - u, p.pos + r - u, p.pos + r + u, p.pos - r + u, uv, col);
+    }
+}
+
+void SpriteBatch::draw_projectile_tracers(const CombatSim& combat, const glm::vec3& cam_pos,
+                                          float alpha) {
+    if (!initialized_) {
+        return;
+    }
+    const glm::vec4 uv = atlas_.uv_rect_named("tracer");
+    const float t = std::clamp(alpha, 0.0f, 1.0f);
+
+    for (const auto& pr : combat.projectiles()) {
+        if (!pr.active || pr.kind == ProjectileKind::Missile) {
+            continue;
+        }
+        const float vlen2 = glm::dot(pr.vel, pr.vel);
+        if (vlen2 < 1e-4f) {
+            continue;
+        }
+        const glm::vec3 dir = pr.vel * (1.0f / std::sqrt(vlen2));
+        const glm::vec3 pos = pr.prev_pos + (pr.pos - pr.prev_pos) * t;
+        glm::vec3 side = glm::cross(dir, cam_pos - pos);
+        const float slen2 = glm::dot(side, side);
+        if (slen2 < 1e-6f) {
+            side = {1.0f, 0.0f, 0.0f};
+        } else {
+            side *= 1.0f / std::sqrt(slen2);
+        }
+
+        const float half_len = pr.from_player ? 1.15f : 0.90f;
+        const float half_w = pr.from_player ? 0.16f : 0.22f;
+        const glm::vec4 color = pr.from_player ? glm::vec4(1.0f, 0.95f, 0.55f, 1.0f)
+                                               : glm::vec4(1.0f, 0.32f, 0.22f, 1.0f);
+
+        const glm::vec3 tail = pos - dir * half_len;
+        const glm::vec3 tip = pos + dir * half_len;
+        push_quad(tail - side * half_w, tip - side * half_w, tip + side * half_w,
+                  tail + side * half_w, uv, color);
     }
 }
 
