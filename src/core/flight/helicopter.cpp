@@ -1,5 +1,7 @@
 #include "core/flight/helicopter.hpp"
 
+#include "core/math/types.hpp"
+
 #include <glm/ext/scalar_constants.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>

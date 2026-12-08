@@ -5,4 +5,13 @@ namespace h3d::strings {
 inline constexpr const char* kWindowTitle = "Helicopter3D Remaster";
 inline constexpr const char* kClickToStart = "Clique para começar";
 
+inline constexpr const char* kEngineOff = "DESL";
+inline constexpr const char* kEngineSpool = "PARTIDA";
+inline constexpr const char* kEngineOn = "LIGADO";
+inline constexpr const char* kEngineFalling = "FALHA";
+inline constexpr const char* kEngineCrashed = "DESTR";
+
+inline constexpr const char* kHintStart = "I:MOTOR  ESPACO:SUBIR  WASD/QE";
+inline constexpr const char* kHintCrashed = "COLISAO! ENTER:REINICIAR";
+
 } // namespace h3d::strings

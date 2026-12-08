@@ -1,8 +1,8 @@
 #include "game/app.hpp"
 
+#include "content/asset_path.hpp"
+#include "content/tuning_loader.hpp"
 #include "game/strings.hpp"
-
-#include <algorithm>
 
 namespace h3d {
 
@@ -12,6 +12,12 @@ Result<void> App::init() {
         return plat_res;
     }
 
+    auto tuning_res = load_flight_tuning(asset_path("data/tuning.json"));
+    if (tuning_res.is_err()) {
+        platform_.shutdown();
+        return Result<void>::err(tuning_res.error().message);
+    }
+
     auto ren_res = renderer_.init();
     if (ren_res.is_err()) {
         platform_.shutdown();
@@ -19,30 +25,27 @@ Result<void> App::init() {
     }
 
     clock_.reset();
-    scene_angle_ = 0.0f;
-    prev_scene_angle_ = 0.0f;
-    cam_orbit_ = 0.45f;
-    prev_cam_orbit_ = 0.45f;
-    cam_height_ = 4.5f;
-    prev_cam_height_ = 4.5f;
+    particles_.clear();
+    heli_.set_tuning(tuning_res.value());
+    heli_.reset({0.0f, 0.0f}, 0.0f, 0.0f);
+    chase_cam_.reset(heli_.state());
+
     fps_smoothed_ = 60.0f;
     show_debug_overlay_ = true;
     return Result<void>::ok();
 }
 
 void App::step_simulation(const InputState& input) {
-    prev_scene_angle_ = scene_angle_;
-    prev_cam_orbit_ = cam_orbit_;
-    prev_cam_height_ = cam_height_;
+    const float dt = clock_.step_dt();
+    heli_.step(dt, input, 0.0f);
+    chase_cam_.step(dt, heli_.state(), input.cam_orbit, input.cam_pitch, input.cam_zoom);
 
-    constexpr float kSpinRadPerSec = 0.55f;
-    scene_angle_ += kSpinRadPerSec * clock_.step_dt();
-
-    constexpr float kOrbitSpeed = 1.4f;
-    constexpr float kHeightSpeed = 4.0f;
-    cam_orbit_ += (input.cam_orbit + input.yaw_input) * kOrbitSpeed * clock_.step_dt();
-    cam_height_ =
-        std::clamp(cam_height_ + input.cam_pitch * kHeightSpeed * clock_.step_dt(), 1.5f, 14.0f);
+    if (heli_.state().crash_just_triggered) {
+        particles_.emit_crash_burst(heli_.state().pos, rng_);
+    }
+    particles_.emit_rotor_dust(heli_.state().pos, heli_.state().rotor_rpm, heli_.state().agl_m,
+                               0.0f, rng_);
+    particles_.step(dt);
 }
 
 bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int draw_h) {
@@ -59,17 +62,22 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     }
 
     const int steps = clock_.advance(dt_s);
+    InputState step_in = input;
     for (int i = 0; i < steps; ++i) {
-        step_simulation(input);
+        step_simulation(step_in);
+        // Edge-triggered actions apply on the first fixed step only.
+        step_in.toggle_engine = false;
+        step_in.reset_requested = false;
     }
 
     const float alpha = clock_.alpha();
     FrameSnapshot snap{};
     snap.tick = clock_.total_ticks();
     snap.sim_time_s = clock_.sim_time_s();
-    snap.scene_angle_rad = prev_scene_angle_ + (scene_angle_ - prev_scene_angle_) * alpha;
-    snap.cam_orbit_rad = prev_cam_orbit_ + (cam_orbit_ - prev_cam_orbit_) * alpha;
-    snap.cam_height_m = prev_cam_height_ + (cam_height_ - prev_cam_height_) * alpha;
+    snap.heli = heli_.interpolated(alpha);
+    snap.cam_pos = chase_cam_.position(alpha);
+    snap.cam_target = chase_cam_.look_target(alpha);
+    snap.particles = &particles_;
     snap.fps = fps_smoothed_;
     snap.interpolation_alpha = alpha;
     snap.show_debug_overlay = show_debug_overlay_;

@@ -66,6 +66,10 @@ struct Platform::Impl {
                     input.pause_pressed = true;
                 } else if (ev.key.keysym.sym == SDLK_F3 && ev.key.repeat == 0) {
                     input.toggle_debug = true;
+                } else if (ev.key.keysym.sym == SDLK_i && ev.key.repeat == 0) {
+                    input.toggle_engine = true;
+                } else if (ev.key.keysym.sym == SDLK_RETURN && ev.key.repeat == 0) {
+                    input.reset_requested = true;
                 }
                 if (g_active_platform != nullptr && !g_active_platform->is_audio_unlocked()) {
                     g_active_platform->unlock_audio();
@@ -84,11 +88,23 @@ struct Platform::Impl {
         if (keys[SDL_SCANCODE_S] != 0) {
             input.move_forward -= 1.0f;
         }
+        if (keys[SDL_SCANCODE_E] != 0) {
+            input.move_right += 1.0f;
+        }
+        if (keys[SDL_SCANCODE_Q] != 0) {
+            input.move_right -= 1.0f;
+        }
         if (keys[SDL_SCANCODE_D] != 0) {
             input.yaw_input += 1.0f;
         }
         if (keys[SDL_SCANCODE_A] != 0) {
             input.yaw_input -= 1.0f;
+        }
+        if (keys[SDL_SCANCODE_SPACE] != 0) {
+            input.collective += 1.0f;
+        }
+        if (keys[SDL_SCANCODE_LSHIFT] != 0 || keys[SDL_SCANCODE_RSHIFT] != 0) {
+            input.collective -= 1.0f;
         }
         if (keys[SDL_SCANCODE_LEFT] != 0) {
             input.cam_orbit -= 1.0f;
@@ -101,6 +117,12 @@ struct Platform::Impl {
         }
         if (keys[SDL_SCANCODE_DOWN] != 0) {
             input.cam_pitch -= 1.0f;
+        }
+        if (keys[SDL_SCANCODE_MINUS] != 0) {
+            input.cam_zoom += 1.0f;
+        }
+        if (keys[SDL_SCANCODE_EQUALS] != 0) {
+            input.cam_zoom -= 1.0f;
         }
 
         int draw_w = 0;

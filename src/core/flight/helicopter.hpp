@@ -1,12 +1,13 @@
 #pragma once
 
 #include "core/flight/tuning.hpp"
-#include "core/math/types.hpp"
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 namespace h3d {
+
+struct InputState;
 
 enum class EngineState {
     Off = 0,

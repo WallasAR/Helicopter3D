@@ -1,8 +1,13 @@
 #pragma once
 
+#include "core/flight/helicopter.hpp"
+
 #include <cstdint>
+#include <glm/vec3.hpp>
 
 namespace h3d {
+
+class ParticlePool;
 
 inline constexpr float kFixedDt = 1.0f / 60.0f;
 inline constexpr int kMaxCatchupSteps = 5;
@@ -29,9 +34,10 @@ struct InputState {
 struct FrameSnapshot {
     std::uint64_t tick = 0;
     float sim_time_s = 0.0f;
-    float scene_angle_rad = 0.0f;
-    float cam_orbit_rad = 0.0f;
-    float cam_height_m = 5.5f;
+    HelicopterState heli{};
+    glm::vec3 cam_pos{0.0f, 5.0f, 10.0f};
+    glm::vec3 cam_target{0.0f, 1.5f, 0.0f};
+    const ParticlePool* particles = nullptr;
     float fps = 60.0f;
     float interpolation_alpha = 0.0f;
     bool show_debug_overlay = true;

@@ -1,8 +1,12 @@
 #pragma once
 
+#include "core/flight/chase_camera.hpp"
+#include "core/flight/helicopter.hpp"
 #include "core/math/types.hpp"
 #include "core/result.hpp"
+#include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
+#include "core/sim/particles.hpp"
 #include "platform/platform.hpp"
 #include "render/renderer.hpp"
 
@@ -22,13 +26,11 @@ class App {
     Platform platform_;
     Renderer renderer_;
     FixedStepClock clock_;
+    Prng rng_{1337ULL};
+    HelicopterSim heli_;
+    ChaseCamera chase_cam_;
+    ParticlePool particles_;
 
-    float scene_angle_ = 0.0f;
-    float prev_scene_angle_ = 0.0f;
-    float cam_orbit_ = 0.45f;
-    float prev_cam_orbit_ = 0.45f;
-    float cam_height_ = 4.5f;
-    float prev_cam_height_ = 4.5f;
     float fps_smoothed_ = 60.0f;
     bool show_debug_overlay_ = true;
 };
