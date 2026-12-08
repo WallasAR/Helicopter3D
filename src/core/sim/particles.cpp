@@ -46,6 +46,8 @@ void ParticlePool::step(float dt) {
         } else if (p.kind == ParticleKind::Smoke) {
             p.vel.y += 1.2f * dt;
             p.size_m += 1.8f * dt;
+        } else if (p.kind == ParticleKind::Spark) {
+            p.vel.y -= 9.8f * dt;
         }
     }
 }
@@ -76,23 +78,55 @@ void ParticlePool::emit_rotor_dust(glm::vec3 heli_pos, float rotor_rpm, float ag
 }
 
 void ParticlePool::emit_crash_burst(glm::vec3 pos, Prng& rng) {
-    for (int i = 0; i < 12; ++i) {
+    emit_explosion(pos, 1.15f, rng);
+}
+
+void ParticlePool::emit_explosion(glm::vec3 pos, float scale, Prng& rng) {
+    const int blast_count = scale > 0.9f ? 10 : 6;
+    for (int i = 0; i < blast_count; ++i) {
         const float angle = rng.range_float(0.0f, 6.2831853f);
-        const float speed = rng.range_float(1.5f, 5.5f);
-        spawn(ParticleKind::Explosion,
-              pos + glm::vec3(rng.range_float(-0.7f, 0.7f), rng.range_float(0.2f, 1.2f),
-                              rng.range_float(-0.7f, 0.7f)),
-              {std::cos(angle) * speed, rng.range_float(1.5f, 4.5f), std::sin(angle) * speed},
-              rng.range_float(0.45f, 0.75f), rng.range_float(1.6f, 2.6f));
+        const float speed = rng.range_float(1.2f, 5.0f) * scale;
+        spawn(
+            ParticleKind::Explosion,
+            pos + glm::vec3(rng.range_float(-0.6f, 0.6f) * scale,
+                            rng.range_float(0.1f, 0.9f) * scale,
+                            rng.range_float(-0.6f, 0.6f) * scale),
+            {std::cos(angle) * speed, rng.range_float(1.2f, 4.2f) * scale, std::sin(angle) * speed},
+            rng.range_float(0.40f, 0.70f), rng.range_float(1.5f, 2.5f) * scale);
     }
-    for (int i = 0; i < 10; ++i) {
+    const int smoke_count = scale > 0.9f ? 8 : 5;
+    for (int i = 0; i < smoke_count; ++i) {
         const float angle = rng.range_float(0.0f, 6.2831853f);
-        const float speed = rng.range_float(0.5f, 2.2f);
-        spawn(ParticleKind::Smoke,
-              pos + glm::vec3(rng.range_float(-0.5f, 0.5f), 0.6f, rng.range_float(-0.5f, 0.5f)),
-              {std::cos(angle) * speed, rng.range_float(1.8f, 3.4f), std::sin(angle) * speed},
-              rng.range_float(0.9f, 1.6f), rng.range_float(1.2f, 2.0f));
+        const float speed = rng.range_float(0.4f, 2.0f) * scale;
+        spawn(
+            ParticleKind::Smoke,
+            pos + glm::vec3(rng.range_float(-0.4f, 0.4f) * scale, 0.5f * scale,
+                            rng.range_float(-0.4f, 0.4f) * scale),
+            {std::cos(angle) * speed, rng.range_float(1.5f, 3.0f) * scale, std::sin(angle) * speed},
+            rng.range_float(0.85f, 1.45f), rng.range_float(1.1f, 1.9f) * scale);
     }
+}
+
+void ParticlePool::emit_muzzle_flash(glm::vec3 pos, glm::vec3 forward_vel, Prng& rng) {
+    spawn(ParticleKind::Muzzle, pos, forward_vel * 0.15f, rng.range_float(0.07f, 0.11f),
+          rng.range_float(0.65f, 0.95f));
+}
+
+void ParticlePool::emit_hit_sparks(glm::vec3 pos, Prng& rng) {
+    for (int i = 0; i < 4; ++i) {
+        const float angle = rng.range_float(0.0f, 6.2831853f);
+        const float speed = rng.range_float(2.5f, 6.5f);
+        spawn(ParticleKind::Spark, pos,
+              {std::cos(angle) * speed, rng.range_float(1.5f, 5.0f), std::sin(angle) * speed},
+              rng.range_float(0.18f, 0.34f), rng.range_float(0.28f, 0.45f));
+    }
+}
+
+void ParticlePool::emit_missile_smoke(glm::vec3 pos, Prng& rng) {
+    const glm::vec3 jitter(rng.range_float(-0.3f, 0.3f), rng.range_float(-0.2f, 0.3f),
+                           rng.range_float(-0.3f, 0.3f));
+    spawn(ParticleKind::Smoke, pos, jitter, rng.range_float(0.45f, 0.70f),
+          rng.range_float(0.65f, 1.05f));
 }
 
 std::size_t ParticlePool::active_count() const {

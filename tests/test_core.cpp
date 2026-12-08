@@ -6,6 +6,7 @@
 #include "content/map_loader.hpp"
 #include "content/tuning_loader.hpp"
 #include "core/collision/world_collision.hpp"
+#include "core/combat/combat.hpp"
 #include "core/flight/chase_camera.hpp"
 #include "core/flight/helicopter.hpp"
 #include "core/math/types.hpp"
@@ -428,4 +429,135 @@ TEST_CASE("MapLoader loads valid teste_01 and rejects invalid maps with clear fi
     CHECK(bad3.error().message.find("fog") != std::string::npos);
 
     std::filesystem::remove_all(tmp_dir);
+}
+
+TEST_CASE("segment_intersects_sphere catches swept projectile collisions") {
+    CHECK(h3d::segment_intersects_sphere({0.0f, 1.0f, 10.0f}, {0.0f, 1.0f, 0.0f},
+                                         {0.0f, 1.0f, 5.0f}, 1.0f));
+    CHECK(!h3d::segment_intersects_sphere({0.0f, 1.0f, 10.0f}, {0.0f, 1.0f, 0.0f},
+                                          {3.0f, 1.0f, 5.0f}, 1.0f));
+}
+
+TEST_CASE("CombatSim machine gun and homing missile kill enemies deterministically") {
+    h3d::TerrainField terrain;
+    std::vector<float> heights(16 * 16, 0.0f);
+    std::vector<std::uint8_t> mats(16 * 16, 0);
+    terrain.init(16, 16, 8.0f, 40.0f, 0.0f, heights, mats);
+
+    h3d::CombatSim combat;
+    std::vector<h3d::EnemySpawnInput> spawns = {
+        {h3d::EnemyType::Turret, {32.0f, 12.0f}, 0.0f, {}},
+        {h3d::EnemyType::AaTank, {56.0f, 20.0f}, 0.0f, {{56.0f, 20.0f}, {64.0f, 20.0f}}},
+    };
+    combat.reset(spawns, terrain);
+    REQUIRE(combat.enemies_alive() == 2);
+
+    h3d::HelicopterState heli{};
+    heli.pos = {32.0f, 8.0f, 50.0f};
+    heli.yaw_deg = 0.0f; // facing -Z toward z=12..20
+    heli.agl_m = 7.1f;
+    heli.engine = h3d::EngineState::On;
+    heli.rotor_rpm = 1.0f;
+
+    h3d::ParticlePool particles;
+    h3d::Prng rng(4242ULL);
+
+    // 1. Fire machine gun bursts at the turret (HP 40, damage 8 -> >=5 hits)
+    const glm::vec3 to_turret = glm::normalize(combat.enemy_center(combat.enemies()[0]) -
+                                               (heli.pos + glm::vec3(0.0f, -0.35f, -1.6f)));
+    h3d::CombatInput mg_in{};
+    mg_in.fire_primary = true;
+    mg_in.aim_dir = to_turret;
+
+    int killed = 0;
+    for (int i = 0; i < 90; ++i) {
+        const auto ev = combat.step(h3d::kFixedDt, mg_in, heli, terrain, particles, rng);
+        killed += ev.enemies_killed_now;
+        if (!combat.enemies()[0].alive) {
+            break;
+        }
+    }
+    CHECK(!combat.enemies()[0].alive);
+    CHECK(killed == 1);
+    CHECK(combat.mg_ammo() < 120);
+    CHECK(combat.score() == 150);
+
+    // 2. Lock on to AA tank (cone <= 12 deg for 1.0s) and launch a homing missile (HP 60, dmg 60)
+    const glm::vec3 muzzle = heli.pos + glm::vec3(0.0f, -0.35f, -1.6f);
+    h3d::CombatInput lock_in{};
+    lock_in.aim_dir = glm::normalize(combat.enemy_center(combat.enemies()[1]) - muzzle);
+    for (int i = 0; i < 65; ++i) {
+        lock_in.aim_dir = glm::normalize(combat.enemy_center(combat.enemies()[1]) - muzzle);
+        combat.step(h3d::kFixedDt, lock_in, heli, terrain, particles, rng);
+    }
+    REQUIRE(combat.lock_ready());
+    CHECK(combat.lock_target_index() == 1);
+
+    h3d::CombatInput missile_in = lock_in;
+    missile_in.fire_secondary = true;
+    combat.step(h3d::kFixedDt, missile_in, heli, terrain, particles, rng);
+    CHECK(combat.missiles_ammo() == 5);
+
+    missile_in.fire_secondary = false;
+    bool tank_killed = false;
+    for (int i = 0; i < 180; ++i) {
+        combat.step(h3d::kFixedDt, missile_in, heli, terrain, particles, rng);
+        if (!combat.enemies()[1].alive) {
+            tank_killed = true;
+            break;
+        }
+    }
+    CHECK(tank_killed);
+    CHECK(combat.enemies_alive() == 0);
+    CHECK(combat.score() == 450);
+}
+
+TEST_CASE("CombatSim enemy FSM transitions Patrol -> Alert -> Attack and can kill player") {
+    h3d::TerrainField terrain;
+    std::vector<float> heights(16 * 16, 0.0f);
+    std::vector<std::uint8_t> mats(16 * 16, 0);
+    terrain.init(16, 16, 8.0f, 40.0f, 0.0f, heights, mats);
+
+    h3d::CombatSim combat;
+    std::vector<h3d::EnemySpawnInput> spawns = {
+        {h3d::EnemyType::AaTank, {40.0f, 40.0f}, 0.0f, {{40.0f, 40.0f}, {56.0f, 40.0f}}},
+    };
+    combat.reset(spawns, terrain);
+
+    h3d::HelicopterState heli{};
+    heli.engine = h3d::EngineState::On;
+    heli.rotor_rpm = 1.0f;
+    heli.agl_m = 6.0f;
+    h3d::ParticlePool particles;
+    h3d::Prng rng(1001ULL);
+    h3d::CombatInput idle{};
+
+    // Far away -> stays Patrol
+    heli.pos = {120.0f, 6.9f, 120.0f};
+    combat.step(h3d::kFixedDt, idle, heli, terrain, particles, rng);
+    CHECK(combat.enemies()[0].ai_state == h3d::AiState::Patrol);
+
+    // Move inside range -> Alert then Attack
+    heli.pos = {40.0f, 6.9f, 22.0f};
+    bool saw_alert = false;
+    bool saw_attack = false;
+    bool player_killed = false;
+    for (int i = 0; i < 900; ++i) {
+        const auto ev = combat.step(h3d::kFixedDt, idle, heli, terrain, particles, rng);
+        if (combat.enemies()[0].ai_state == h3d::AiState::Alert) {
+            saw_alert = true;
+        }
+        if (combat.enemies()[0].ai_state == h3d::AiState::Attack) {
+            saw_attack = true;
+        }
+        if (ev.player_killed_now || combat.player_hp() <= 0.0f) {
+            player_killed = true;
+            break;
+        }
+    }
+    CHECK(saw_alert);
+    CHECK(saw_attack);
+    CHECK(player_killed);
+    CHECK(combat.player_hp() == doctest::Approx(0.0f));
+    CHECK(heli.engine == h3d::EngineState::Falling);
 }

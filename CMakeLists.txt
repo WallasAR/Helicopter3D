@@ -12,6 +12,7 @@ include(Dependencies)
 # 1. Pure simulation core (NO GL, SDL2, or Emscripten headers allowed)
 add_library(h3d_core STATIC
   src/core/collision/world_collision.cpp
+  src/core/combat/combat.cpp
   src/core/flight/chase_camera.cpp
   src/core/flight/helicopter.cpp
   src/core/sim/clock.cpp
