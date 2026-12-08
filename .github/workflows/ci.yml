@@ -19,6 +19,8 @@ jobs:
         run: |
           python tools/validate/validate_assets.py assets
           python tools/validate/validate_map.py assets/maps/teste_01 assets
+          python tools/validate/validate_map.py assets/maps/deserto_02 assets
+          python tools/validate/validate_map.py assets/maps/floresta_03 assets
 
   native-linux:
     runs-on: ubuntu-latest

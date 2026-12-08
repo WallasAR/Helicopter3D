@@ -348,8 +348,20 @@ TEST_CASE("TerrainField interpolates heights and WorldCollision resolves props a
 TEST_CASE("MapLoader loads valid teste_01 and rejects invalid maps with clear field errors") {
     const std::string assets_dir = H3D_TEST_ASSETS_DIR;
     const auto maps = h3d::discover_maps(assets_dir);
-    REQUIRE(!maps.empty());
+    REQUIRE(maps.size() >= 3);
     CHECK(std::find(maps.begin(), maps.end(), "teste_01") != maps.end());
+    CHECK(std::find(maps.begin(), maps.end(), "deserto_02") != maps.end());
+    CHECK(std::find(maps.begin(), maps.end(), "floresta_03") != maps.end());
+
+    for (const char* id : {"teste_01", "deserto_02", "floresta_03"}) {
+        auto r = h3d::load_map_from_dir(assets_dir + "/maps/" + id, assets_dir);
+        REQUIRE(r.is_ok());
+        CHECK(r.value().id == id);
+        CHECK(r.value().terrain.cols() == 256);
+        CHECK(r.value().terrain.rows() == 256);
+        CHECK(!r.value().helipads.empty());
+        CHECK(!r.value().props.empty());
+    }
 
     auto res = h3d::load_map_from_dir(assets_dir + "/maps/teste_01", assets_dir);
     REQUIRE(res.is_ok());
