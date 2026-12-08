@@ -1,6 +1,7 @@
 #include "game/app.hpp"
 
 #include "content/asset_path.hpp"
+#include "content/enemy_loader.hpp"
 #include "content/tuning_loader.hpp"
 #include "core/collision/world_collision.hpp"
 #include "game/strings.hpp"
@@ -23,7 +24,13 @@ Result<void> App::load_map_by_index(std::size_t index) {
         return Result<void>::err(map_res.error().message);
     }
 
+    auto spawns_res = build_enemy_spawns(map_res.value().enemies);
+    if (spawns_res.is_err()) {
+        return Result<void>::err(spawns_res.error().message);
+    }
+
     current_map_ = std::move(map_res.value());
+    current_spawns_ = std::move(spawns_res.value());
     current_map_index_ = index;
 
     auto ren_map = renderer_.set_map(current_map_);
@@ -40,6 +47,8 @@ Result<void> App::load_map_by_index(std::size_t index) {
     heli_.reset(current_map_.spawn_pos, current_map_.spawn_yaw_deg, spawn_gy);
     chase_cam_.reset(heli_.state());
     particles_.clear();
+    combat_.reset(current_spawns_, current_map_.terrain);
+    last_aim_dir_ = heli_.forward_xz();
     return Result<void>::ok();
 }
 
@@ -55,6 +64,14 @@ Result<void> App::init() {
         return Result<void>::err(tuning_res.error().message);
     }
     base_tuning_ = tuning_res.value();
+
+    auto enemies_res = load_enemy_specs(asset_path("data/enemies.json"));
+    if (enemies_res.is_err()) {
+        platform_.shutdown();
+        return Result<void>::err(enemies_res.error().message);
+    }
+    enemy_specs_ = enemies_res.value();
+    combat_.set_enemy_specs(enemy_specs_);
 
     available_maps_ = discover_maps(assets_root());
     if (available_maps_.empty()) {
@@ -101,6 +118,24 @@ void App::step_simulation(const InputState& input) {
         heli_, current_map_.terrain, current_map_.prop_colliders, current_map_.soft_margin_m);
     if (col.hard_crash || heli_.state().crash_just_triggered) {
         particles_.emit_crash_burst(heli_.state().pos, rng_);
+        chase_cam_.add_shake(0.85f);
+    } else if (col.hit_prop) {
+        chase_cam_.add_shake(0.25f);
+    }
+
+    last_aim_dir_ =
+        combat_.compute_crosshair_aim_dir(heli_.state(), chase_cam_.position(1.0f),
+                                          chase_cam_.look_target(1.0f), current_map_.terrain);
+
+    CombatInput combat_in{};
+    combat_in.fire_primary = input.fire_primary;
+    combat_in.fire_secondary = input.fire_secondary;
+    combat_in.aim_dir = last_aim_dir_;
+
+    const auto combat_ev =
+        combat_.step(dt, combat_in, heli_.mutable_state(), current_map_.terrain, particles_, rng_);
+    if (combat_ev.camera_shake > 0.0f) {
+        chase_cam_.add_shake(combat_ev.camera_shake);
     }
 
     chase_cam_.step(dt, heli_.state(), input.cam_orbit, input.cam_pitch, input.cam_zoom);
@@ -145,26 +180,34 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     if (input.reset_requested) {
         pending_reset_ = true;
     }
+    if (input.fire_secondary) {
+        pending_fire_secondary_ = true;
+    }
 
     const int steps = clock_.advance(dt_s);
     InputState step_in = input;
     step_in.toggle_engine = pending_toggle_engine_;
     step_in.reset_requested = pending_reset_;
+    step_in.fire_secondary = pending_fire_secondary_;
     for (int i = 0; i < steps; ++i) {
         pending_toggle_engine_ = false;
         pending_reset_ = false;
+        pending_fire_secondary_ = false;
         if (step_in.reset_requested) {
             const float spawn_gy = current_map_.terrain.height_at(current_map_.spawn_pos.x,
                                                                   current_map_.spawn_pos.y, true);
             heli_.reset(current_map_.spawn_pos, current_map_.spawn_yaw_deg, spawn_gy);
             chase_cam_.reset(heli_.state());
             particles_.clear();
+            combat_.reset(current_spawns_, current_map_.terrain);
+            last_aim_dir_ = heli_.forward_xz();
             step_in.reset_requested = false;
             continue;
         }
         step_simulation(step_in);
         step_in.toggle_engine = false;
         step_in.reset_requested = false;
+        step_in.fire_secondary = false;
     }
 
     const float alpha = clock_.alpha();
@@ -177,7 +220,9 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     snap.cam_pos = chase_cam_.position(alpha);
     snap.cam_target = chase_cam_.look_target(alpha);
     snap.particles = &particles_;
+    snap.combat = &combat_;
     snap.map = &current_map_;
+    snap.aim_dir = last_aim_dir_;
     snap.fps = fps_smoothed_;
     snap.interpolation_alpha = alpha;
     snap.show_debug_overlay = show_debug_overlay_;

@@ -70,6 +70,8 @@ struct Platform::Impl {
                     input.toggle_engine = true;
                 } else if (ev.key.keysym.sym == SDLK_RETURN && ev.key.repeat == 0) {
                     input.reset_requested = true;
+                } else if (ev.key.keysym.sym == SDLK_r && ev.key.repeat == 0) {
+                    input.fire_secondary = true;
                 } else if (ev.key.keysym.sym == SDLK_TAB && ev.key.repeat == 0) {
                     input.next_map = true;
                 } else if (ev.key.keysym.sym == SDLK_1 && ev.key.repeat == 0) {
@@ -131,6 +133,10 @@ struct Platform::Impl {
         }
         if (keys[SDL_SCANCODE_EQUALS] != 0) {
             input.cam_zoom -= 1.0f;
+        }
+        if (keys[SDL_SCANCODE_M] != 0 ||
+            (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON(SDL_BUTTON_LEFT)) != 0) {
+            input.fire_primary = true;
         }
 
         int draw_w = 0;

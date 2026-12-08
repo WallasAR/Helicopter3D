@@ -1,6 +1,7 @@
 #pragma once
 
 #include "content/map_loader.hpp"
+#include "core/combat/combat.hpp"
 #include "core/flight/chase_camera.hpp"
 #include "core/flight/helicopter.hpp"
 #include "core/math/types.hpp"
@@ -33,18 +34,23 @@ class App {
     FixedStepClock clock_;
     Prng rng_{1337ULL};
     FlightTuning base_tuning_{};
+    EnemySpecTable enemy_specs_{};
     HelicopterSim heli_;
     ChaseCamera chase_cam_;
     ParticlePool particles_;
+    CombatSim combat_;
 
     std::vector<std::string> available_maps_;
     std::size_t current_map_index_ = 0;
     MapData current_map_;
+    std::vector<EnemySpawnInput> current_spawns_;
+    glm::vec3 last_aim_dir_{0.0f, 0.0f, -1.0f};
 
     float fps_smoothed_ = 60.0f;
     bool show_debug_overlay_ = true;
     bool pending_toggle_engine_ = false;
     bool pending_reset_ = false;
+    bool pending_fire_secondary_ = false;
 };
 
 } // namespace h3d

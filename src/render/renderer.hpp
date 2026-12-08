@@ -4,9 +4,11 @@
 #include "core/math/types.hpp"
 #include "core/result.hpp"
 #include "render/camera.hpp"
+#include "render/combat_renderer.hpp"
 #include "render/fbo.hpp"
 #include "render/gl_api.hpp"
 #include "render/heli_model.hpp"
+#include "render/hud_overlay.hpp"
 #include "render/shader.hpp"
 #include "render/sky.hpp"
 #include "render/sprites.hpp"
@@ -45,6 +47,8 @@ class Renderer {
     BitmapFont debug_font_;
     SpriteBatch sprite_batch_;
     HeliModel heli_model_;
+    CombatRenderer combat_renderer_;
+    HudOverlay hud_overlay_;
     TerrainRenderer terrain_renderer_;
     SkyRenderer sky_renderer_;
     PropRenderer prop_renderer_;

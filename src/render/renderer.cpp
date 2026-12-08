@@ -106,6 +106,20 @@ Result<void> Renderer::init() {
         return heli_res;
     }
 
+    auto combat_res = combat_renderer_.init(asset_path("textures/vehicle_atlas.png"),
+                                            asset_path("textures/vehicle_atlas.json"));
+    if (combat_res.is_err()) {
+        shutdown();
+        return combat_res;
+    }
+
+    auto hud_res = hud_overlay_.init(asset_path("ui/hud/hud.png"), asset_path("ui/hud/hud.json"),
+                                     asset_path("ui/hud/damage_vignette.png"));
+    if (hud_res.is_err()) {
+        shutdown();
+        return hud_res;
+    }
+
     const std::string& root = assets_root();
     auto ter_res = terrain_renderer_.init(root);
     if (ter_res.is_err()) {
@@ -182,6 +196,8 @@ void Renderer::shutdown() {
     prop_renderer_.shutdown();
     sky_renderer_.shutdown();
     terrain_renderer_.shutdown();
+    hud_overlay_.shutdown();
+    combat_renderer_.shutdown();
     heli_model_.shutdown();
     sprite_batch_.shutdown();
     debug_font_.shutdown();
@@ -235,6 +251,10 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
     terrain_renderer_.draw(cel_shader_, view, proj, camera_.position, map.fog_far, draws);
     prop_renderer_.draw_3d(cel_shader_, draws);
     heli_model_.draw(cel_shader_, snapshot.heli, draws);
+    if (snapshot.combat != nullptr) {
+        combat_renderer_.draw(cel_shader_, *snapshot.combat, camera_.position, map.light_ambient,
+                              map.fog_far, snapshot.interpolation_alpha, draws);
+    }
 
     const glm::vec3 cam_fwd = glm::normalize(camera_.target - camera_.position);
     const glm::vec3 cam_right = glm::normalize(glm::cross(cam_fwd, camera_.up));
@@ -244,21 +264,42 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
     prop_renderer_.draw_billboards(sprite_shader_, view, proj, camera_.position, cam_right,
                                    map.fog_color, map.fog_near, map.fog_far, draws);
 
-    // Ground blob shadow & particle billboards (rotor dust / crash explosion)
+    // Ground blob shadow, projectile tracers & particle billboards
     sprite_batch_.begin();
     sprite_batch_.draw_blob_shadow(
         {snapshot.heli.pos.x, snapshot.ground_y_under_heli, snapshot.heli.pos.z},
         snapshot.heli.agl_m, snapshot.heli.yaw_deg);
+    if (snapshot.combat != nullptr) {
+        sprite_batch_.draw_projectile_tracers(*snapshot.combat, camera_.position,
+                                              snapshot.interpolation_alpha);
+    }
     if (snapshot.particles != nullptr) {
         sprite_batch_.draw_particles(*snapshot.particles, cam_right, cam_up);
     }
     sprite_batch_.flush(sprite_shader_, view, proj, map.fog_color, map.fog_near, map.fog_far,
                         draws);
 
-    // 2. Pixel-crisp debug telemetry overlay at 320x180 inside the FBO
+    // 2. Pixel-crisp combat HUD + debug telemetry overlay at 320x180 inside the FBO
+    if (snapshot.combat != nullptr) {
+        hud_overlay_.draw(ui_shader_, *snapshot.combat, snapshot.heli, snapshot.aim_dir,
+                          proj * view, kInternalWidth, kInternalHeight,
+                          snapshot.interpolation_alpha, draws);
+    }
+
     glDisable(GL_CULL_FACE);
+    debug_font_.begin();
+    if (snapshot.combat != nullptr) {
+        char combat_line1[40];
+        char combat_line2[40];
+        std::snprintf(combat_line1, sizeof(combat_line1), "ALV:%2d/%2d",
+                      snapshot.combat->enemies_alive(), snapshot.combat->enemies_total());
+        std::snprintf(combat_line2, sizeof(combat_line2), "PTS:%5d", snapshot.combat->score());
+        debug_font_.draw_rect(250.0f, 4.0f, 66.0f, 24.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+        debug_font_.draw_text(254.0f, 6.0f, combat_line1, {1.00f, 0.56f, 0.42f, 1.0f});
+        debug_font_.draw_text(254.0f, 16.0f, combat_line2, {1.00f, 0.85f, 0.29f, 1.0f});
+    }
+
     if (snapshot.show_debug_overlay) {
-        debug_font_.begin();
         debug_font_.draw_rect(4.0f, 4.0f, 186.0f, 44.0f, {0.06f, 0.07f, 0.13f, 0.80f});
 
         char line1[64];
@@ -287,12 +328,11 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
             const char* hint = (snapshot.heli.engine == EngineState::Crashed)
                                    ? strings::kHintCrashed
                                    : strings::kHintStart;
-            debug_font_.draw_rect(4.0f, 164.0f, 198.0f, 12.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+            debug_font_.draw_rect(4.0f, 164.0f, 206.0f, 12.0f, {0.06f, 0.07f, 0.13f, 0.80f});
             debug_font_.draw_text(8.0f, 165.0f, hint, {1.00f, 0.85f, 0.29f, 1.0f});
         }
-
-        debug_font_.flush(ui_shader_, kInternalWidth, kInternalHeight, draws);
     }
+    debug_font_.flush(ui_shader_, kInternalWidth, kInternalHeight, draws);
 
     // 3. Blit 320x180 FBO to default framebuffer with GL_NEAREST integer scaling & black bars
     Framebuffer::bind_default();
