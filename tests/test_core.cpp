@@ -4,6 +4,7 @@
 #include "content/asset_path.hpp"
 #include "content/atlas_loader.hpp"
 #include "content/tuning_loader.hpp"
+#include "core/collision/world_collision.hpp"
 #include "core/flight/chase_camera.hpp"
 #include "core/flight/helicopter.hpp"
 #include "core/math/types.hpp"
@@ -12,6 +13,7 @@
 #include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
 #include "core/sim/particles.hpp"
+#include "core/world/terrain.hpp"
 #include "render/mesh_gen.hpp"
 
 #include <cmath>
@@ -308,4 +310,34 @@ TEST_CASE("ParticlePool is bounded and deterministic for rotor dust") {
         pool.step(h3d::kFixedDt);
     }
     CHECK(pool.active_count() == 0);
+}
+
+TEST_CASE("TerrainField interpolates heights and WorldCollision resolves props and bounds") {
+    h3d::TerrainField terrain;
+    // 4x4 grid, 1m cells, heights rising smoothly in X
+    std::vector<float> heights = {
+        0.0f, 2.0f, 4.0f, 6.0f, 0.0f, 2.0f, 4.0f, 6.0f,
+        0.0f, 2.0f, 4.0f, 6.0f, 0.0f, 2.0f, 4.0f, 6.0f,
+    };
+    std::vector<std::uint8_t> mats(16, 0);
+    terrain.init(4, 4, 1.0f, 40.0f, 1.0f, heights, mats);
+
+    // At x=0.5, z=1.0 raw height is 1.0, clamped to water_level=1.0
+    CHECK(terrain.height_at(0.5f, 1.0f, true) == doctest::Approx(1.0f));
+    CHECK(terrain.is_water(0.25f, 1.0f) == true);
+    CHECK(terrain.height_at(1.5f, 1.0f, true) == doctest::Approx(3.0f));
+
+    h3d::HelicopterSim sim;
+    sim.reset({2.0f, 2.0f}, 0.0f, terrain.height_at(2.0f, 2.0f, true));
+    sim.mutable_state().pos = {2.0f, 5.5f, 2.0f};
+    sim.mutable_state().vel = {-5.0f, 0.0f, 0.0f};
+
+    std::vector<h3d::PropCollider> props = {
+        {{2.2f, 4.0f, 2.0f}, 1.0f, 6.0f},
+    };
+    const auto out = h3d::resolve_world_collision(sim, terrain, props, 1.0f, 1.5f);
+    CHECK(out.hit_prop);
+    CHECK(!out.hard_crash);
+    // Pushed out so distance >= 2.5m
+    CHECK(std::abs(sim.state().pos.x - 2.2f) >= 2.49f);
 }

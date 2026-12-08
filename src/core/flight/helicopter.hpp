@@ -57,6 +57,9 @@ class HelicopterSim {
     const HelicopterState& state() const {
         return curr_;
     }
+    HelicopterState& mutable_state() {
+        return curr_;
+    }
     const HelicopterState& prev_state() const {
         return prev_;
     }
