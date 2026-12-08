@@ -3,6 +3,7 @@
 
 #include "content/asset_path.hpp"
 #include "content/atlas_loader.hpp"
+#include "content/enemy_loader.hpp"
 #include "content/map_loader.hpp"
 #include "content/tuning_loader.hpp"
 #include "core/collision/world_collision.hpp"
@@ -560,4 +561,21 @@ TEST_CASE("CombatSim enemy FSM transitions Patrol -> Alert -> Attack and can kil
     CHECK(player_killed);
     CHECK(combat.player_hp() == doctest::Approx(0.0f));
     CHECK(heli.engine == h3d::EngineState::Falling);
+}
+
+TEST_CASE("enemy_loader parses enemies.json and converts teste_01 spawns") {
+    const std::string assets_dir = H3D_TEST_ASSETS_DIR;
+    auto specs_res = h3d::load_enemy_specs(assets_dir + "/data/enemies.json");
+    REQUIRE(specs_res.is_ok());
+    const auto& specs = specs_res.value();
+    CHECK(specs.get(h3d::EnemyType::Turret).max_hp == doctest::Approx(40.0f));
+    CHECK(specs.get(h3d::EnemyType::AaTank).max_hp == doctest::Approx(60.0f));
+    CHECK(specs.get(h3d::EnemyType::Drone).max_hp == doctest::Approx(20.0f));
+    CHECK(specs.get(h3d::EnemyType::Drone).flying == true);
+
+    auto map_res = h3d::load_map_from_dir(assets_dir + "/maps/teste_01", assets_dir);
+    REQUIRE(map_res.is_ok());
+    auto spawns_res = h3d::build_enemy_spawns(map_res.value().enemies);
+    REQUIRE(spawns_res.is_ok());
+    CHECK(spawns_res.value().size() == 11);
 }

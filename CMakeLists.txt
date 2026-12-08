@@ -27,6 +27,7 @@ h3d_apply_warnings(h3d_core)
 add_library(h3d_content STATIC
   src/content/asset_path.cpp
   src/content/atlas_loader.cpp
+  src/content/enemy_loader.cpp
   src/content/map_loader.cpp
   src/content/tuning_loader.cpp
 )
