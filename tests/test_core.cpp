@@ -4,6 +4,8 @@
 #include "content/asset_path.hpp"
 #include "content/atlas_loader.hpp"
 #include "content/tuning_loader.hpp"
+#include "core/flight/chase_camera.hpp"
+#include "core/flight/helicopter.hpp"
 #include "core/math/types.hpp"
 #include "core/math/viewport.hpp"
 #include "core/result.hpp"
@@ -160,4 +162,130 @@ TEST_CASE("SpriteAtlas parses vehicle_atlas.json and particles.json animations")
     const auto* dust = part.value().find_anim("dust");
     REQUIRE(dust != nullptr);
     CHECK(dust->frames.size() == 4);
+}
+
+TEST_CASE("HelicopterSim maintains deterministic 60s stable hover") {
+    auto run_hover_sim = [](std::uint64_t seed) {
+        h3d::Prng rng(seed);
+        h3d::HelicopterSim sim;
+        sim.reset({10.0f, 20.0f}, 90.0f, 0.0f);
+
+        // Start engine
+        h3d::InputState start_in{};
+        start_in.toggle_engine = true;
+        sim.step(h3d::kFixedDt, start_in, 0.0f);
+        CHECK(sim.state().engine == h3d::EngineState::Spooling);
+
+        // Wait 3.2s for spool-up
+        h3d::InputState idle{};
+        for (int i = 0; i < 192; ++i) {
+            sim.step(h3d::kFixedDt, idle, 0.0f);
+        }
+        REQUIRE(sim.state().engine == h3d::EngineState::On);
+        REQUIRE(sim.state().rotor_rpm == doctest::Approx(1.0f));
+
+        // Climb for 2.0s
+        h3d::InputState climb{};
+        climb.collective = 1.0f;
+        for (int i = 0; i < 120; ++i) {
+            sim.step(h3d::kFixedDt, climb, 0.0f);
+        }
+        const float hover_agl = sim.state().agl_m;
+        REQUIRE(hover_agl > 5.0f);
+
+        // Hover with zero input for 60 simulated seconds (3600 ticks)
+        float min_agl = hover_agl;
+        float max_agl = hover_agl;
+        for (int i = 0; i < 3600; ++i) {
+            // Consume deterministic RNG step to verify seed lockstep
+            (void)rng.next_float();
+            sim.step(h3d::kFixedDt, idle, 0.0f);
+            min_agl = std::min(min_agl, sim.state().agl_m);
+            max_agl = std::max(max_agl, sim.state().agl_m);
+        }
+        CHECK(max_agl - min_agl < 1.2f);
+        CHECK(sim.state().vel.y == doctest::Approx(0.0f).epsilon(0.001));
+        CHECK(sim.state().engine == h3d::EngineState::On);
+        return std::pair<h3d::HelicopterState, std::uint32_t>{sim.state(), rng.next_u32()};
+    };
+
+    const auto [s1, r1] = run_hover_sim(1337ULL);
+    const auto [s2, r2] = run_hover_sim(1337ULL);
+    CHECK(r1 == r2);
+    CHECK(s1.pos.x == s2.pos.x);
+    CHECK(s1.pos.y == s2.pos.y);
+    CHECK(s1.pos.z == s2.pos.z);
+    CHECK(s1.yaw_deg == s2.yaw_deg);
+    CHECK(s1.main_rotor_deg == s2.main_rotor_deg);
+}
+
+TEST_CASE("HelicopterSim mid-air shutdown crashes while ground shutdown is safe") {
+    h3d::HelicopterSim sim;
+    sim.reset({0.0f, 0.0f}, 0.0f, 0.0f);
+
+    // Spool up
+    h3d::InputState toggle{};
+    toggle.toggle_engine = true;
+    sim.step(h3d::kFixedDt, toggle, 0.0f);
+    h3d::InputState idle{};
+    for (int i = 0; i < 190; ++i) {
+        sim.step(h3d::kFixedDt, idle, 0.0f);
+    }
+    REQUIRE(sim.state().engine == h3d::EngineState::On);
+
+    // Safe ground shutdown
+    sim.step(h3d::kFixedDt, toggle, 0.0f);
+    CHECK(sim.state().engine == h3d::EngineState::Off);
+
+    // Restart and climb into the air
+    sim.step(h3d::kFixedDt, toggle, 0.0f);
+    for (int i = 0; i < 190; ++i) {
+        sim.step(h3d::kFixedDt, idle, 0.0f);
+    }
+    h3d::InputState climb{};
+    climb.collective = 1.0f;
+    for (int i = 0; i < 120; ++i) {
+        sim.step(h3d::kFixedDt, climb, 0.0f);
+    }
+    REQUIRE(sim.state().agl_m > 5.0f);
+
+    // Turn off engine mid-air -> Falling -> Crashed
+    sim.step(h3d::kFixedDt, toggle, 0.0f);
+    CHECK(sim.state().engine == h3d::EngineState::Falling);
+
+    bool crashed = false;
+    for (int i = 0; i < 600; ++i) {
+        sim.step(h3d::kFixedDt, idle, 0.0f);
+        if (sim.state().crash_just_triggered) {
+            crashed = true;
+            break;
+        }
+    }
+    CHECK(crashed);
+    CHECK(sim.state().engine == h3d::EngineState::Crashed);
+    CHECK(sim.state().agl_m == doctest::Approx(0.0f));
+}
+
+TEST_CASE("HelicopterSim respects horizontal speed and tilt limits") {
+    h3d::HelicopterSim sim;
+    sim.reset({0.0f, 0.0f}, 0.0f, 0.0f);
+
+    h3d::InputState in{};
+    in.toggle_engine = true;
+    sim.step(h3d::kFixedDt, in, 0.0f);
+    in.toggle_engine = false;
+    for (int i = 0; i < 190; ++i) {
+        sim.step(h3d::kFixedDt, in, 0.0f);
+    }
+
+    in.collective = 1.0f;
+    in.move_forward = 1.0f;
+    in.move_right = 1.0f;
+    for (int i = 0; i < 240; ++i) {
+        sim.step(h3d::kFixedDt, in, 0.0f);
+        const float spd = std::hypot(sim.state().vel.x, sim.state().vel.z);
+        CHECK(spd <= sim.tuning().max_horiz_speed_mps + 0.01f);
+        CHECK(std::abs(sim.state().pitch_deg) <= sim.tuning().max_pitch_deg + 0.01f);
+        CHECK(std::abs(sim.state().roll_deg) <= sim.tuning().max_roll_deg + 0.01f);
+    }
 }

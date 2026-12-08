@@ -1,0 +1,34 @@
+#pragma once
+
+#include "core/flight/helicopter.hpp"
+
+#include <glm/vec3.hpp>
+
+namespace h3d {
+
+/// Smoothly damped 3rd-person chase camera with user orbit and zoom controls.
+class ChaseCamera {
+  public:
+    void reset(const HelicopterState& target);
+    void step(float dt, const HelicopterState& target, float orbit_input, float pitch_input,
+              float zoom_input);
+
+    glm::vec3 position(float alpha) const;
+    glm::vec3 look_target(float alpha) const;
+
+    float zoom_distance() const {
+        return zoom_m_;
+    }
+
+  private:
+    glm::vec3 prev_pos_{0.0f, 5.0f, 10.0f};
+    glm::vec3 curr_pos_{0.0f, 5.0f, 10.0f};
+    glm::vec3 prev_look_{0.0f, 1.5f, 0.0f};
+    glm::vec3 curr_look_{0.0f, 1.5f, 0.0f};
+
+    float orbit_offset_deg_ = 0.0f;
+    float height_offset_m_ = 3.8f;
+    float zoom_m_ = 10.5f;
+};
+
+} // namespace h3d

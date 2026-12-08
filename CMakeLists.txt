@@ -11,6 +11,8 @@ include(Dependencies)
 
 # 1. Pure simulation core (NO GL, SDL2, or Emscripten headers allowed)
 add_library(h3d_core STATIC
+  src/core/flight/chase_camera.cpp
+  src/core/flight/helicopter.cpp
   src/core/sim/clock.cpp
 )
 target_include_directories(h3d_core PUBLIC "${CMAKE_SOURCE_DIR}/src")

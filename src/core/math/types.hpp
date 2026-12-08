@@ -16,12 +16,14 @@ struct InputState {
     bool fire_primary = false;
     bool fire_secondary = false;
     bool toggle_engine = false;
+    bool reset_requested = false;
     float move_forward = 0.0f;
     float move_right = 0.0f;
     float yaw_input = 0.0f;
     float collective = 0.0f;
     float cam_orbit = 0.0f;
     float cam_pitch = 0.0f;
+    float cam_zoom = 0.0f;
 };
 
 struct FrameSnapshot {
