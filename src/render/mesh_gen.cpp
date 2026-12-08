@@ -2,6 +2,7 @@
 
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
+#include <glm/matrix.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -216,6 +217,30 @@ MeshData make_plane(float width, float depth, int tiles_x, int tiles_z, glm::vec
     }
 
     return out;
+}
+
+void append_transformed(MeshData& dst, const MeshData& part, const glm::mat4& xf,
+                        glm::vec4 uv_rect) {
+    const auto base_idx = static_cast<std::uint16_t>(dst.vertices.size());
+    const glm::mat3 normal_mat = glm::transpose(glm::inverse(glm::mat3(xf)));
+    const glm::vec2 uv_min(uv_rect.x, uv_rect.y);
+    const glm::vec2 uv_span(uv_rect.z - uv_rect.x, uv_rect.w - uv_rect.y);
+
+    dst.vertices.reserve(dst.vertices.size() + part.vertices.size());
+    for (const auto& v : part.vertices) {
+        Vertex3D out_v = v;
+        out_v.pos = glm::vec3(xf * glm::vec4(v.pos, 1.0f));
+        const glm::vec3 n = normal_mat * v.normal;
+        const float n_len = glm::length(n);
+        out_v.normal = (n_len > 1e-6f) ? (n / n_len) : glm::vec3(0.0f, 1.0f, 0.0f);
+        out_v.uv = uv_min + v.uv * uv_span;
+        dst.vertices.push_back(out_v);
+    }
+
+    dst.indices.reserve(dst.indices.size() + part.indices.size());
+    for (const auto idx : part.indices) {
+        dst.indices.push_back(static_cast<std::uint16_t>(base_idx + idx));
+    }
 }
 
 } // namespace h3d::mesh_gen

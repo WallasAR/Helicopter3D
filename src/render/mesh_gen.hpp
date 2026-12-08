@@ -1,7 +1,9 @@
 #pragma once
 
+#include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
 #include <cstdint>
 #include <vector>
@@ -40,6 +42,10 @@ MeshData make_sphere(float radius, int slices = 10, int stacks = 8,
 /// Generates a subdivided ground plane on XZ centered at origin.
 MeshData make_plane(float width, float depth, int tiles_x = 1, int tiles_z = 1,
                     glm::vec3 color = glm::vec3(1.0f));
+
+/// Appends `part` transformed by `xf` into `dst`, remapping UVs into `uv_rect` (u0, v0, u1, v1).
+void append_transformed(MeshData& dst, const MeshData& part, const glm::mat4& xf,
+                        glm::vec4 uv_rect = glm::vec4(0.0f, 0.0f, 1.0f, 1.0f));
 
 } // namespace mesh_gen
 

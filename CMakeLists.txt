@@ -32,6 +32,7 @@ h3d_apply_warnings(h3d_content)
 # 3. Renderer (GLES 3.0 / WebGL2 / Desktop GL 3.3 Core)
 add_library(h3d_render STATIC
   src/render/fbo.cpp
+  src/render/heli_model.cpp
   src/render/mesh.cpp
   src/render/mesh_gen.cpp
   src/render/shader.cpp
