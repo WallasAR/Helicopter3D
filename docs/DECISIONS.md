@@ -36,3 +36,14 @@
 - **Choice:** Bind a 1x1 white `Texture2D` on `GL_TEXTURE0` for untextured passes (`u_use_texture == 0`) and unbind `GL_TEXTURE_2D` after blitting `offscreen_fbo_`.
 - **Rationale:** WebGL2/ANGLE rejects draw calls when the currently bound `sampler2D` on unit 0 points to the active framebuffer's color attachment from the previous frame's blit pass, even if dynamically branched out in GLSL.
 
+## 2026-12-07 — Phase 2: Helicopter Model, Flight Physics, and Ground Effects
+
+### D009: Compass Heading Yaw Convention (`0° = North/-Z, 90° = East/+X`)
+- **Choice:** Store `HelicopterState::yaw_deg` as clockwise compass heading matching `docs/MAP_FORMAT.md` (`0° = North/-Z`, `90° = East/+X`), and apply `glm::radians(-yaw_deg)` in the right-handed `+Y`-up renderer.
+- **Rationale:** Unifies map spawn angles, AI headings, compass UI, and flight physics under a single coordinate convention.
+
+### D010: Flight Tuning Externalized in `assets/data/tuning.json`
+- **Choice:** Store all Section 8.1 flight/fuel parameters in `assets/data/tuning.json` loaded at startup via `load_flight_tuning()`, registered in `validate_assets.py`.
+- **Rationale:** Allows tuning flight feel and fuel rates without recompiling while preserving zero-allocation runtime behavior.
+
+

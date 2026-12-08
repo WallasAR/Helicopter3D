@@ -1,5 +1,12 @@
 # Changelog
 
+## [phase-2] - 2026-12-07
+- Added `assets/data/tuning.json`, `FlightTuning` loader, and `SpriteAtlas` metadata loader (with `0.5`-texel inset for `GL_NEAREST`).
+- Implemented pure-core `HelicopterSim` (`Off -> Spooling -> On -> Falling -> Crashed`), `ChaseCamera`, and `ParticlePool` with deterministic headless tests (60s hover stability, mid-air shutdown crash, speed/tilt limits).
+- Built multi-part low-poly `HeliModel` mapped to `vehicle_atlas.png` with spinning main/tail rotors and swappable skins.
+- Added 3D alpha-blended `SpriteBatch` (`sprite.vert`/`sprite.frag`) for altitude-scaled ground `blob_shadow`, rotor `dust`, and crash `explosion`/`smoke`.
+- Integrated keyboard flight controls (`W/S/Q/E/A/D/Space/Shift/I/Enter`, arrows, `-`/`=`) and telemetry HUD (`FPS`, `DRAWS`, `MOT`, `RPM`, `ALT`, `VEL`).
+
 ## [phase-1] - 2026-12-07
 - Added integer-scaled viewport math (`compute_integer_viewport`) and unit tests for aspect/bar preservation.
 - Added low-poly primitive mesh generators (`make_box`, `make_cylinder`, `make_cone`, `make_sphere`, `make_plane`) with unit tests.
