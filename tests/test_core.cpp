@@ -2,6 +2,8 @@
 #include <doctest.h>
 
 #include "content/asset_path.hpp"
+#include "content/atlas_loader.hpp"
+#include "content/tuning_loader.hpp"
 #include "core/math/types.hpp"
 #include "core/math/viewport.hpp"
 #include "core/result.hpp"
@@ -125,4 +127,37 @@ TEST_CASE("mesh_gen builds valid indexed low-poly primitives") {
 
     const auto plane = h3d::mesh_gen::make_plane(20.0f, 20.0f, 4, 4);
     verify_mesh(plane);
+}
+
+TEST_CASE("load_flight_tuning reads assets/data/tuning.json and rejects missing files") {
+    const std::string valid_path = std::string(H3D_TEST_ASSETS_DIR) + "/data/tuning.json";
+    auto res = h3d::load_flight_tuning(valid_path);
+    REQUIRE(res.is_ok());
+    CHECK(res.value().max_horiz_speed_mps == doctest::Approx(14.0f));
+    CHECK(res.value().max_pitch_deg == doctest::Approx(20.0f));
+    CHECK(res.value().max_roll_deg == doctest::Approx(25.0f));
+    CHECK(res.value().spool_time_s == doctest::Approx(3.0f));
+
+    auto bad = h3d::load_flight_tuning("nonexistent_tuning.json");
+    CHECK(bad.is_err());
+}
+
+TEST_CASE("SpriteAtlas parses vehicle_atlas.json and particles.json animations") {
+    const std::string veh_path = std::string(H3D_TEST_ASSETS_DIR) + "/textures/vehicle_atlas.json";
+    auto veh = h3d::SpriteAtlas::from_json_file(veh_path);
+    REQUIRE(veh.is_ok());
+    CHECK(veh.value().width() == 128);
+    CHECK(veh.value().height() == 128);
+    const auto* skin = veh.value().find_rect("skin_green");
+    REQUIRE(skin != nullptr);
+    CHECK(skin->w == 32);
+    CHECK(skin->h == 32);
+
+    const std::string part_path = std::string(H3D_TEST_ASSETS_DIR) + "/sprites/particles.json";
+    auto part = h3d::SpriteAtlas::from_json_file(part_path);
+    REQUIRE(part.is_ok());
+    CHECK(part.value().find_rect("blob_shadow") != nullptr);
+    const auto* dust = part.value().find_anim("dust");
+    REQUIRE(dust != nullptr);
+    CHECK(dust->frames.size() == 4);
 }

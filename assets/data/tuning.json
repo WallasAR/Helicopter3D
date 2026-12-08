@@ -1,0 +1,23 @@
+{
+  "flight": {
+    "max_horiz_speed_mps": 14.0,
+    "horiz_accel_mps2": 20.0,
+    "horiz_drag_per_s": 4.2,
+    "yaw_rate_deg_s": 90.0,
+    "max_vert_speed_mps": 6.0,
+    "vert_accel_mps2": 14.0,
+    "vert_drag_per_s": 6.0,
+    "max_altitude_m": 60.0,
+    "max_pitch_deg": 20.0,
+    "max_roll_deg": 25.0,
+    "tilt_response_per_s": 8.0,
+    "spool_time_s": 3.0,
+    "spool_down_time_s": 2.4,
+    "gravity_mps2": 9.81,
+    "skid_height_m": 0.9,
+    "hover_assist": true,
+    "fuel_capacity": 100.0,
+    "fuel_base_rate_per_s": 1.0,
+    "fuel_max_speed_bonus": 0.5
+  }
+}

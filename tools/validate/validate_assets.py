@@ -73,7 +73,7 @@ def main():
                 hashes[digest] = rel
 
     file_set = set(all_files)
-    referenced = {"CREDITS.md", "data/palette.json", "data/enemies.json"}
+    referenced = {"CREDITS.md", "data/palette.json", "data/enemies.json", "data/tuning.json"}
     for rel in all_files:
         if rel.endswith("/.gitkeep"):
             referenced.add(rel)

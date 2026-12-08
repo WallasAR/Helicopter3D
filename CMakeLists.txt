@@ -20,6 +20,8 @@ h3d_apply_warnings(h3d_core)
 # 2. Content & asset loading
 add_library(h3d_content STATIC
   src/content/asset_path.cpp
+  src/content/atlas_loader.cpp
+  src/content/tuning_loader.cpp
 )
 target_include_directories(h3d_content PUBLIC "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(h3d_content PUBLIC h3d_core h3d_json h3d_stb)
@@ -110,6 +112,7 @@ else()
       src/render/mesh_gen.cpp
     )
     target_link_libraries(h3d_tests PRIVATE h3d_core h3d_content h3d_glm h3d_doctest)
+    target_compile_definitions(h3d_tests PRIVATE H3D_TEST_ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
     h3d_apply_warnings(h3d_tests)
     add_test(NAME core_tests COMMAND h3d_tests)
   endif()
