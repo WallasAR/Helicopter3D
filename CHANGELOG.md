@@ -1,5 +1,12 @@
 # Changelog
 
+## [phase-3] - 2026-12-08
+- Added pure-core `TerrainField` (bilinear height/normal/water sampling) and `resolve_world_collision` (map bounds, terrain floor, prop cylinder colliders) with unit tests.
+- Added strict `MapLoader` (`load_map_from_dir`, `discover_maps`) mirroring `validate_map.py` schema/PNG/material/helipad/prop/enemy/objective checks, tested against valid and invalid maps.
+- Added two data-only biome maps (`deserto_02` and `floresta_03`) generated via `tools/assetgen/gen_map_*.py` and validated in CI.
+- Implemented 32x32 chunked `TerrainRenderer` with 6-plane frustum + fog-range culling, `SkyRenderer` (gradient sky, sun, drifting clouds), and `PropRenderer` (helipads, 3D houses/towers/crates/barrels, billboard foliage).
+- Integrated runtime map switching (`Tab`, `1`/`2`/`3`), terrain collisions, and latched edge-triggered input for >60 Hz displays.
+
 ## [phase-2] - 2026-12-07
 - Added `assets/data/tuning.json`, `FlightTuning` loader, and `SpriteAtlas` metadata loader (with `0.5`-texel inset for `GL_NEAREST`).
 - Implemented pure-core `HelicopterSim` (`Off -> Spooling -> On -> Falling -> Crashed`), `ChaseCamera`, and `ParticlePool` with deterministic headless tests (60s hover stability, mid-air shutdown crash, speed/tilt limits).

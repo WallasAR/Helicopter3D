@@ -46,4 +46,15 @@
 - **Choice:** Store all Section 8.1 flight/fuel parameters in `assets/data/tuning.json` loaded at startup via `load_flight_tuning()`, registered in `validate_assets.py`.
 - **Rationale:** Allows tuning flight feel and fuel rates without recompiling while preserving zero-allocation runtime behavior.
 
+## 2026-12-08 — Phase 3: Chunked Terrain, Props, Biomes, and World Collision
+
+### D011: Per-Cell Atlas Quads in 32x32 Terrain Chunks
+- **Choice:** Build each 32x32 terrain chunk with 4 vertices per cell (`4096 <= 65535`, fitting `uint16_t` indices) and `0.5`-texel UV inset into `world_atlas.png`, flattening water cells to `water_level_m`.
+- **Rationale:** Avoids tile bleeding under `GL_NEAREST` without needing a multi-texture splat shader or 2D texture array, keeping terrain rendering to 15–40 draw calls per frame with frustum culling.
+
+### D012: Hybrid 3D + Billboard Props & Edge-Input Latching
+- **Choice:** Batch structural props (`house`, `tower`, `crate`, `barrel`, helipads) into one static 3D atlas mesh (`cel_shader_`) and foliage/rocks (`pine`, `round_tree`, `palm`, `bush`, `rock`, `cactus`) into a culled billboard batch (`sprite_shader_`). Latch edge-triggered inputs (`I`, `Enter`) across frames when `FixedStepClock::advance` returns `0` steps on high-refresh-rate (>60 Hz) monitors.
+- **Rationale:** Keeps total draw calls ~45 per frame (<200 budget) with zero per-frame allocations and prevents dropped keypresses on 144 Hz displays.
+
+
 
