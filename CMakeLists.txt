@@ -14,6 +14,7 @@ add_library(h3d_core STATIC
   src/core/flight/chase_camera.cpp
   src/core/flight/helicopter.cpp
   src/core/sim/clock.cpp
+  src/core/sim/particles.cpp
 )
 target_include_directories(h3d_core PUBLIC "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(h3d_core PUBLIC h3d_glm)
@@ -36,6 +37,7 @@ add_library(h3d_render STATIC
   src/render/mesh.cpp
   src/render/mesh_gen.cpp
   src/render/shader.cpp
+  src/render/sprites.cpp
   src/render/text.cpp
   src/render/texture.cpp
   src/render/renderer.cpp

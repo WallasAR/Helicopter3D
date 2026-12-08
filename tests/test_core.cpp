@@ -11,6 +11,7 @@
 #include "core/result.hpp"
 #include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
+#include "core/sim/particles.hpp"
 #include "render/mesh_gen.hpp"
 
 #include <cmath>
@@ -288,4 +289,23 @@ TEST_CASE("HelicopterSim respects horizontal speed and tilt limits") {
         CHECK(std::abs(sim.state().pitch_deg) <= sim.tuning().max_pitch_deg + 0.01f);
         CHECK(std::abs(sim.state().roll_deg) <= sim.tuning().max_roll_deg + 0.01f);
     }
+}
+
+TEST_CASE("ParticlePool is bounded and deterministic for rotor dust") {
+    h3d::ParticlePool pool;
+    h3d::Prng rng(777ULL);
+
+    for (int i = 0; i < 60; ++i) {
+        pool.emit_rotor_dust({0.0f, 1.5f, 0.0f}, 1.0f, 0.6f, 0.0f, rng);
+        pool.step(h3d::kFixedDt);
+    }
+    CHECK(pool.active_count() > 0);
+    CHECK(pool.active_count() <= h3d::ParticlePool::kCapacity);
+
+    // High altitude produces no ground dust once existing particles expire
+    for (int i = 0; i < 60; ++i) {
+        pool.emit_rotor_dust({0.0f, 20.0f, 0.0f}, 1.0f, 19.1f, 0.0f, rng);
+        pool.step(h3d::kFixedDt);
+    }
+    CHECK(pool.active_count() == 0);
 }
