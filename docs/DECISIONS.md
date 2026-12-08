@@ -56,5 +56,16 @@
 - **Choice:** Batch structural props (`house`, `tower`, `crate`, `barrel`, helipads) into one static 3D atlas mesh (`cel_shader_`) and foliage/rocks (`pine`, `round_tree`, `palm`, `bush`, `rock`, `cactus`) into a culled billboard batch (`sprite_shader_`). Latch edge-triggered inputs (`I`, `Enter`) across frames when `FixedStepClock::advance` returns `0` steps on high-refresh-rate (>60 Hz) monitors.
 - **Rationale:** Keeps total draw calls ~45 per frame (<200 budget) with zero per-frame allocations and prevents dropped keypresses on 144 Hz displays.
 
+## 2026-12-08 — Phase 4: Combat, Enemy AI, Projectiles, and HUD
+
+### D013: Crosshair-Ray Aiming & Homing/Unguided Missile Launch
+- **Choice:** Compute weapon `aim_dir` from the chase camera center ray against enemies/terrain when camera is in the forward hemisphere (falling back to `-8 deg` forward pitch when orbited away), firing MG bullets toward that convergence point. Pressing `R` fires a homing missile when `lock_ready()` (`12 deg` cone for `1.0 s`) or an unguided forward rocket otherwise.
+- **Rationale:** Ensures bullets hit targets under the 320x180 pixel crosshair across varying hover altitudes while keeping `R` responsive before full lock completion.
+
+### D014: Fixed-Capacity Combat Pools & Prebuilt Cel-Shaded Enemy Meshes
+- **Choice:** Store active enemies (`kMaxEnemies = 64`, fixed 8-point patrol arrays) and projectiles (`kMaxProjectiles = 160`) in `CombatSim` `std::array` pools with swept segment-sphere tests, and prebuild shared `turret`, `aa_tank`, `drone`, and `missile` meshes once in `CombatRenderer::init()`.
+- **Rationale:** Guarantees zero per-frame heap allocations during combat, prevents high-speed (120 m/s) MG tunneling, and keeps WebGL draw calls ~65 per frame.
+
+
 
 

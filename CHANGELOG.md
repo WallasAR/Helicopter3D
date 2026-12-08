@@ -1,5 +1,12 @@
 # Changelog
 
+## [phase-4] - 2026-12-08
+- Implemented zero-allocation pure-core `CombatSim` (`std::array` enemy & projectile pools), swept `segment_intersects_sphere` collision, machine gun (10 rps, 120 ammo, 1.5 deg spread, 120 m/s), and lock-on missiles (6 units, 12 deg cone / 1.0 s lock, 150 m range, 40 m/s homing + smoke trail).
+- Added 3 enemy archetypes (`turret`, `aa_tank`, `drone`) with `Patrol -> Alert -> Attack` FSM loaded from `assets/data/enemies.json` via `load_enemy_specs`, plus deterministic unit tests for MG/missile kills, player death, and FSM transitions.
+- Expanded `ParticlePool` (256 capacity) with `Muzzle` and `Spark` particles and `ChaseCamera` with deterministic trauma-based camera shake.
+- Added prebuilt low-poly 3D `CombatRenderer` meshes (`turret`, `aa_tank`, `drone`, `missile`), glowing velocity-aligned `SpriteBatch` tracers, and zero-allocation `HudOverlay` (crosshair/hit-marker, projected lock-on reticle, damage vignette, HP/MG bars, missile icons, enemy/score readout).
+- Wired mouse-left / `M` (MG) and `R` (missile with >60 Hz edge latch) in `Platform` and `App`.
+
 ## [phase-3] - 2026-12-08
 - Added pure-core `TerrainField` (bilinear height/normal/water sampling) and `resolve_world_collision` (map bounds, terrain floor, prop cylinder colliders) with unit tests.
 - Added strict `MapLoader` (`load_map_from_dir`, `discover_maps`) mirroring `validate_map.py` schema/PNG/material/helipad/prop/enemy/objective checks, tested against valid and invalid maps.
