@@ -3,6 +3,7 @@
 
 #include "content/asset_path.hpp"
 #include "content/atlas_loader.hpp"
+#include "content/map_loader.hpp"
 #include "content/tuning_loader.hpp"
 #include "core/collision/world_collision.hpp"
 #include "core/flight/chase_camera.hpp"
@@ -17,6 +18,8 @@
 #include "render/mesh_gen.hpp"
 
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <glm/geometric.hpp>
 
 TEST_CASE("Prng is deterministic for identical seeds") {
@@ -340,4 +343,77 @@ TEST_CASE("TerrainField interpolates heights and WorldCollision resolves props a
     CHECK(!out.hard_crash);
     // Pushed out so distance >= 2.5m
     CHECK(std::abs(sim.state().pos.x - 2.2f) >= 2.49f);
+}
+
+TEST_CASE("MapLoader loads valid teste_01 and rejects invalid maps with clear field errors") {
+    const std::string assets_dir = H3D_TEST_ASSETS_DIR;
+    const auto maps = h3d::discover_maps(assets_dir);
+    REQUIRE(!maps.empty());
+    CHECK(std::find(maps.begin(), maps.end(), "teste_01") != maps.end());
+
+    auto res = h3d::load_map_from_dir(assets_dir + "/maps/teste_01", assets_dir);
+    REQUIRE(res.is_ok());
+    const auto& map = res.value();
+    CHECK(map.id == "teste_01");
+    CHECK(map.terrain.cols() == 256);
+    CHECK(map.terrain.rows() == 256);
+    CHECK(map.helipads.size() == 3);
+    CHECK(map.props.size() == 316);
+    CHECK(map.enemies.size() == 11);
+    CHECK(map.checkpoints.size() == 7);
+    CHECK(map.survivors.size() == 3);
+
+    // Invalid map tests using a temporary directory
+    const auto tmp_dir = std::filesystem::temp_directory_path() / "h3d_invalid_map_test";
+    std::filesystem::remove_all(tmp_dir);
+    std::filesystem::create_directories(tmp_dir);
+
+    // 1. Missing required field
+    {
+        std::ofstream f(tmp_dir / "map.json");
+        f << R"({"schema_version": 1, "id": "bad"})";
+    }
+    auto bad1 = h3d::load_map_from_dir(tmp_dir.string(), assets_dir);
+    REQUIRE(bad1.is_err());
+    CHECK(bad1.error().message.find("required field missing") != std::string::npos);
+
+    // 2. Unsupported schema_version
+    {
+        std::ofstream f(tmp_dir / "map.json");
+        f << R"({
+            "schema_version": 99, "id": "bad", "name": "Bad",
+            "size_m": [256, 256], "cell_m": 1.0, "height_scale": 40, "water_level_m": 4.8,
+            "heightmap": "height.png", "materials": "tiles.png",
+            "sky": ["#000000", "#111111"],
+            "fog": {"color": "#222222", "near": 10, "far": 100},
+            "light": {"dir": [0, -1, 0], "color": "#ffffff", "ambient": "#888888"},
+            "spawn": {"pos": [50, 50], "yaw": 0, "pad": "p"},
+            "helipads": [], "props": [], "enemies": [], "objectives": [],
+            "medals": {"gold": 300, "silver": 200, "bronze": 100}
+        })";
+    }
+    auto bad2 = h3d::load_map_from_dir(tmp_dir.string(), assets_dir);
+    REQUIRE(bad2.is_err());
+    CHECK(bad2.error().message.find("schema_version") != std::string::npos);
+
+    // 3. Invalid fog near >= far
+    {
+        std::ofstream f(tmp_dir / "map.json");
+        f << R"({
+            "schema_version": 1, "id": "bad", "name": "Bad",
+            "size_m": [256, 256], "cell_m": 1.0, "height_scale": 40, "water_level_m": 4.8,
+            "heightmap": "height.png", "materials": "tiles.png",
+            "sky": ["#000000", "#111111"],
+            "fog": {"color": "#222222", "near": 120, "far": 100},
+            "light": {"dir": [0, -1, 0], "color": "#ffffff", "ambient": "#888888"},
+            "spawn": {"pos": [50, 50], "yaw": 0, "pad": "p"},
+            "helipads": [], "props": [], "enemies": [], "objectives": [],
+            "medals": {"gold": 300, "silver": 200, "bronze": 100}
+        })";
+    }
+    auto bad3 = h3d::load_map_from_dir(tmp_dir.string(), assets_dir);
+    REQUIRE(bad3.is_err());
+    CHECK(bad3.error().message.find("fog") != std::string::npos);
+
+    std::filesystem::remove_all(tmp_dir);
 }
