@@ -139,9 +139,20 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
         fps_smoothed_ = fps_smoothed_ * 0.9f + inst_fps * 0.1f;
     }
 
+    if (input.toggle_engine) {
+        pending_toggle_engine_ = true;
+    }
+    if (input.reset_requested) {
+        pending_reset_ = true;
+    }
+
     const int steps = clock_.advance(dt_s);
     InputState step_in = input;
+    step_in.toggle_engine = pending_toggle_engine_;
+    step_in.reset_requested = pending_reset_;
     for (int i = 0; i < steps; ++i) {
+        pending_toggle_engine_ = false;
+        pending_reset_ = false;
         if (step_in.reset_requested) {
             const float spawn_gy = current_map_.terrain.height_at(current_map_.spawn_pos.x,
                                                                   current_map_.spawn_pos.y, true);

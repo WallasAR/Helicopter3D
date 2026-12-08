@@ -43,6 +43,8 @@ class App {
 
     float fps_smoothed_ = 60.0f;
     bool show_debug_overlay_ = true;
+    bool pending_toggle_engine_ = false;
+    bool pending_reset_ = false;
 };
 
 } // namespace h3d
