@@ -9,6 +9,7 @@ CMakeUserPresets.json
 helicopter3d_assets_v2/
 
 # Prompt / local scratch
+Helicopter3D Remaster — Prompt de execução para agente.md
 *.user
 *.suo
 .vs/
