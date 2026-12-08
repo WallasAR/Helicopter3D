@@ -45,6 +45,7 @@ add_library(h3d_render STATIC
   src/render/terrain.cpp
   src/render/text.cpp
   src/render/texture.cpp
+  src/render/world_props.cpp
   src/render/renderer.cpp
 )
 target_include_directories(h3d_render PUBLIC "${CMAKE_SOURCE_DIR}/src")
