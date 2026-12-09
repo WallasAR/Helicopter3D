@@ -9,6 +9,8 @@
 #include "render/gl_api.hpp"
 #include "render/heli_model.hpp"
 #include "render/hud_overlay.hpp"
+#include "render/menu_renderer.hpp"
+#include "render/mission_renderer.hpp"
 #include "render/shader.hpp"
 #include "render/sky.hpp"
 #include "render/sprites.hpp"
@@ -29,6 +31,8 @@ class Renderer {
 
     Result<void> init();
     Result<void> set_map(const MapData& map);
+    Result<void> set_heli_skin(const std::string& skin_name);
+    void set_map_catalog(std::vector<MapCatalogEntry> catalog);
     void shutdown();
 
     void render(const FrameSnapshot& snapshot, int drawable_width, int drawable_height);
@@ -48,11 +52,15 @@ class Renderer {
     SpriteBatch sprite_batch_;
     HeliModel heli_model_;
     CombatRenderer combat_renderer_;
+    MissionRenderer mission_renderer_;
+    MenuRenderer menu_renderer_;
     HudOverlay hud_overlay_;
     TerrainRenderer terrain_renderer_;
     SkyRenderer sky_renderer_;
     PropRenderer prop_renderer_;
     Camera camera_;
+
+    std::vector<MapCatalogEntry> map_catalog_;
 
     GLuint blit_vao_ = 0;
     GLuint blit_vbo_ = 0;

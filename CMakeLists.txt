@@ -45,8 +45,10 @@ add_library(h3d_render STATIC
   src/render/fbo.cpp
   src/render/heli_model.cpp
   src/render/hud_overlay.cpp
+  src/render/menu_renderer.cpp
   src/render/mesh.cpp
   src/render/mesh_gen.cpp
+  src/render/mission_renderer.cpp
   src/render/shader.cpp
   src/render/sky.cpp
   src/render/sprites.cpp

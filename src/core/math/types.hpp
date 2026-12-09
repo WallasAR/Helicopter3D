@@ -9,13 +9,37 @@ namespace h3d {
 
 class CombatSim;
 class HelipadSystem;
+class MissionSystem;
 class ParticlePool;
 struct MapData;
+struct PlayerProfile;
 
 inline constexpr float kFixedDt = 1.0f / 60.0f;
 inline constexpr int kMaxCatchupSteps = 5;
 inline constexpr int kInternalWidth = 320;
 inline constexpr int kInternalHeight = 180;
+
+enum class GameScreen : std::uint8_t {
+    Menu = 0,
+    MapSelect,
+    Briefing,
+    Playing,
+    Result,
+};
+
+struct MenuUiSnapshot {
+    GameScreen screen = GameScreen::Menu;
+    int menu_cursor = 0;
+    int selected_map_index = 0;
+    int map_count = 0;
+    int workshop_cursor = 0; // 0..3 upgrades, 4 = skin cycle
+    int result_cursor = 0;
+    int last_credits_earned = 0;
+    int unlocked_skin_index = -1;
+    bool ui_mouse_active = false;
+    float ui_mouse_x = 0.0f;
+    float ui_mouse_y = 0.0f;
+};
 
 struct InputState {
     bool quit_requested = false;
@@ -27,6 +51,14 @@ struct InputState {
     bool reset_requested = false;
     bool next_map = false;
     int select_map_index = -1;
+    bool menu_up = false;
+    bool menu_down = false;
+    bool menu_left = false;
+    bool menu_right = false;
+    bool menu_confirm = false;
+    bool mouse_clicked = false;
+    int mouse_drawable_x = 0;
+    int mouse_drawable_y = 0;
     float move_forward = 0.0f;
     float move_right = 0.0f;
     float yaw_input = 0.0f;
@@ -47,7 +79,10 @@ struct FrameSnapshot {
     const ParticlePool* particles = nullptr;
     const CombatSim* combat = nullptr;
     const HelipadSystem* helipads = nullptr;
+    const MissionSystem* mission = nullptr;
+    const PlayerProfile* profile = nullptr;
     const MapData* map = nullptr;
+    MenuUiSnapshot ui{};
     glm::vec3 aim_dir{0.0f, 0.0f, -1.0f};
     float fps = 60.0f;
     float interpolation_alpha = 0.0f;

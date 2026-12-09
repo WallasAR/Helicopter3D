@@ -2,6 +2,8 @@
 
 #include "content/asset_path.hpp"
 #include "core/math/viewport.hpp"
+#include "core/meta/profile.hpp"
+#include "core/mission/mission.hpp"
 #include "core/world/helipad.hpp"
 #include "game/strings.hpp"
 
@@ -114,6 +116,21 @@ Result<void> Renderer::init() {
         return combat_res;
     }
 
+    auto miss_res = mission_renderer_.init(asset_path("textures/vehicle_atlas.png"),
+                                           asset_path("textures/vehicle_atlas.json"));
+    if (miss_res.is_err()) {
+        shutdown();
+        return miss_res;
+    }
+
+    auto menu_res = menu_renderer_.init(
+        asset_path("ui/hud/hud.png"), asset_path("ui/hud/hud.json"), asset_path("ui/menu/logo.png"),
+        asset_path("ui/menu/heli_skins.png"), asset_path("ui/menu/heli_skins.json"));
+    if (menu_res.is_err()) {
+        shutdown();
+        return menu_res;
+    }
+
     auto hud_res = hud_overlay_.init(asset_path("ui/hud/hud.png"), asset_path("ui/hud/hud.json"),
                                      asset_path("ui/hud/damage_vignette.png"));
     if (hud_res.is_err()) {
@@ -185,6 +202,17 @@ Result<void> Renderer::set_map(const MapData& map) {
     return Result<void>::ok();
 }
 
+Result<void> Renderer::set_heli_skin(const std::string& skin_name) {
+    if (!initialized_) {
+        return Result<void>::err("Renderer not initialized");
+    }
+    return heli_model_.set_skin(skin_name);
+}
+
+void Renderer::set_map_catalog(std::vector<MapCatalogEntry> catalog) {
+    map_catalog_ = std::move(catalog);
+}
+
 void Renderer::shutdown() {
     if (blit_vbo_ != 0) {
         glDeleteBuffers(1, &blit_vbo_);
@@ -198,6 +226,8 @@ void Renderer::shutdown() {
     sky_renderer_.shutdown();
     terrain_renderer_.shutdown();
     hud_overlay_.shutdown();
+    menu_renderer_.shutdown();
+    mission_renderer_.shutdown();
     combat_renderer_.shutdown();
     heli_model_.shutdown();
     sprite_batch_.shutdown();
@@ -256,6 +286,10 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
         combat_renderer_.draw(cel_shader_, *snapshot.combat, camera_.position, map.light_ambient,
                               map.fog_far, snapshot.interpolation_alpha, draws);
     }
+    if (snapshot.mission != nullptr) {
+        mission_renderer_.draw(cel_shader_, *snapshot.mission, camera_.position, map.light_ambient,
+                               map.fog_far, snapshot.sim_time_s, draws);
+    }
 
     const glm::vec3 cam_fwd = glm::normalize(camera_.target - camera_.position);
     const glm::vec3 cam_right = glm::normalize(glm::cross(cam_fwd, camera_.up));
@@ -280,96 +314,142 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
     sprite_batch_.flush(sprite_shader_, view, proj, map.fog_color, map.fog_near, map.fog_far,
                         draws);
 
-    // 2. Pixel-crisp combat HUD + debug telemetry overlay at 320x180 inside the FBO
-    if (snapshot.combat != nullptr) {
-        hud_overlay_.draw(ui_shader_, *snapshot.combat, snapshot.heli, snapshot.fuel_capacity,
-                          snapshot.aim_dir, proj * view, kInternalWidth, kInternalHeight,
-                          snapshot.interpolation_alpha, draws);
-    }
-
-    glDisable(GL_CULL_FACE);
-    debug_font_.begin();
-    if (snapshot.combat != nullptr) {
-        char combat_line1[40];
-        char combat_line2[40];
-        std::snprintf(combat_line1, sizeof(combat_line1), "ALV:%2d/%2d",
-                      snapshot.combat->enemies_alive(), snapshot.combat->enemies_total());
-        std::snprintf(combat_line2, sizeof(combat_line2), "PTS:%5d", snapshot.combat->score());
-        debug_font_.draw_rect(250.0f, 4.0f, 66.0f, 24.0f, {0.06f, 0.07f, 0.13f, 0.80f});
-        debug_font_.draw_text(254.0f, 6.0f, combat_line1, {1.00f, 0.56f, 0.42f, 1.0f});
-        debug_font_.draw_text(254.0f, 16.0f, combat_line2, {1.00f, 0.85f, 0.29f, 1.0f});
-    }
-
-    // Fuel / helipad / perfect landing status banner
-    {
-        char banner[64] = {};
-        glm::vec4 banner_col{1.0f, 0.85f, 0.29f, 1.0f};
-        if (snapshot.heli.fuel <= 0.0f && snapshot.heli.engine != EngineState::Crashed) {
-            std::snprintf(banner, sizeof(banner), "%s", strings::kNoFuel);
-            banner_col = {1.00f, 0.30f, 0.25f, 1.0f};
-        } else if (snapshot.helipads != nullptr &&
-                   snapshot.helipads->perfect_banner_timer() > 0.0f) {
-            std::snprintf(banner, sizeof(banner), "%s", strings::kPerfectLanding);
-            banner_col = {1.00f, 0.85f, 0.29f, 1.0f};
-        } else if (snapshot.helipads != nullptr && snapshot.helipads->is_servicing()) {
-            const int pct = static_cast<int>(snapshot.helipads->service_progress() * 100.0f + 0.5f);
-            std::snprintf(banner, sizeof(banner), "%s %d%%", strings::kPadServicing, pct);
-            banner_col = {0.42f, 0.92f, 0.56f, 1.0f};
-        } else if (snapshot.helipads != nullptr && snapshot.helipads->service_done_timer() > 0.0f) {
-            std::snprintf(banner, sizeof(banner), "%s", strings::kPadReady);
-            banner_col = {0.42f, 0.92f, 0.56f, 1.0f};
-        } else if (snapshot.heli.fuel <= snapshot.fuel_capacity * 0.20f &&
-                   snapshot.heli.engine != EngineState::Crashed) {
-            std::snprintf(banner, sizeof(banner), "%s", strings::kLowFuel);
-            banner_col = {1.00f, 0.62f, 0.22f, 1.0f};
+    // 2. Pixel-crisp UI (Menu screens OR active HUD + mission/debug telemetry)
+    if (snapshot.ui.screen != GameScreen::Playing && snapshot.profile != nullptr &&
+        snapshot.mission != nullptr) {
+        glDisable(GL_CULL_FACE);
+        menu_renderer_.draw(ui_shader_, debug_font_, snapshot.ui, *snapshot.profile, map_catalog_,
+                            map, *snapshot.mission, kInternalWidth, kInternalHeight, draws);
+    } else {
+        if (snapshot.combat != nullptr) {
+            hud_overlay_.draw(ui_shader_, *snapshot.combat, snapshot.heli, snapshot.fuel_capacity,
+                              snapshot.aim_dir, proj * view, kInternalWidth, kInternalHeight,
+                              snapshot.interpolation_alpha, draws);
         }
 
-        if (banner[0] != '\0') {
-            int len = 0;
-            while (banner[len] != '\0') {
-                ++len;
+        glDisable(GL_CULL_FACE);
+        debug_font_.begin();
+        if (snapshot.combat != nullptr) {
+            const int score = (snapshot.mission != nullptr) ? snapshot.mission->total_score()
+                                                            : snapshot.combat->score();
+            const int combo =
+                (snapshot.mission != nullptr) ? snapshot.mission->combo_multiplier() : 1;
+            const int rem_s = (snapshot.mission != nullptr)
+                                  ? static_cast<int>(std::ceil(snapshot.mission->remaining_s()))
+                                  : 0;
+            const int mm = rem_s / 60;
+            const int ss = rem_s % 60;
+
+            char combat_line1[40];
+            char combat_line2[40];
+            char combat_line3[40];
+            std::snprintf(combat_line1, sizeof(combat_line1), "ALV:%2d/%2d %02d:%02d",
+                          snapshot.combat->enemies_alive(), snapshot.combat->enemies_total(), mm,
+                          ss);
+            if (combo > 1) {
+                std::snprintf(combat_line2, sizeof(combat_line2), "PTS:%5d  x%d", score, combo);
+            } else {
+                std::snprintf(combat_line2, sizeof(combat_line2), "PTS:%5d", score);
             }
-            const float bw = static_cast<float>(len * 6 + 8);
-            const float bx = std::round((static_cast<float>(kInternalWidth) - bw) * 0.5f);
-            debug_font_.draw_rect(bx, 52.0f, bw, 12.0f, {0.06f, 0.07f, 0.13f, 0.85f});
-            debug_font_.draw_text(bx + 4.0f, 53.0f, banner, banner_col);
+            debug_font_.draw_rect(222.0f, 4.0f, 94.0f, 34.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+            debug_font_.draw_text(226.0f, 6.0f, combat_line1, {1.00f, 0.56f, 0.42f, 1.0f});
+            debug_font_.draw_text(226.0f, 16.0f, combat_line2, {1.00f, 0.85f, 0.29f, 1.0f});
+
+            if (snapshot.mission != nullptr) {
+                if (const ObjectiveState* obj = snapshot.mission->primary_active_objective()) {
+                    if (obj->kind == ObjectiveKind::Destroy) {
+                        std::snprintf(combat_line3, sizeof(combat_line3), "AA:%d/%d",
+                                      obj->current_count, obj->target_count);
+                    } else if (obj->kind == ObjectiveKind::Land) {
+                        std::snprintf(combat_line3, sizeof(combat_line3), "POUSAR PAD");
+                    } else if (obj->kind == ObjectiveKind::Checkpoints) {
+                        std::snprintf(combat_line3, sizeof(combat_line3), "ANEIS:%d/%d",
+                                      obj->current_count, obj->target_count);
+                    } else if (obj->kind == ObjectiveKind::Rescue) {
+                        std::snprintf(combat_line3, sizeof(combat_line3), "RESG:%d/%d",
+                                      obj->current_count, obj->target_count);
+                    } else {
+                        std::snprintf(combat_line3, sizeof(combat_line3), "ENTREGAR");
+                    }
+                    debug_font_.draw_text(226.0f, 26.0f, combat_line3, {0.56f, 0.92f, 0.62f, 1.0f});
+                }
+            }
         }
-    }
 
-    if (snapshot.show_debug_overlay) {
-        debug_font_.draw_rect(4.0f, 4.0f, 186.0f, 44.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+        // Fuel / helipad / perfect landing status banner
+        {
+            char banner[64] = {};
+            glm::vec4 banner_col{1.0f, 0.85f, 0.29f, 1.0f};
+            if (snapshot.heli.fuel <= 0.0f && snapshot.heli.engine != EngineState::Crashed) {
+                std::snprintf(banner, sizeof(banner), "%s", strings::kNoFuel);
+                banner_col = {1.00f, 0.30f, 0.25f, 1.0f};
+            } else if (snapshot.helipads != nullptr &&
+                       snapshot.helipads->perfect_banner_timer() > 0.0f) {
+                std::snprintf(banner, sizeof(banner), "%s", strings::kPerfectLanding);
+                banner_col = {1.00f, 0.85f, 0.29f, 1.0f};
+            } else if (snapshot.helipads != nullptr && snapshot.helipads->is_servicing()) {
+                const int pct =
+                    static_cast<int>(snapshot.helipads->service_progress() * 100.0f + 0.5f);
+                std::snprintf(banner, sizeof(banner), "%s %d%%", strings::kPadServicing, pct);
+                banner_col = {0.42f, 0.92f, 0.56f, 1.0f};
+            } else if (snapshot.helipads != nullptr &&
+                       snapshot.helipads->service_done_timer() > 0.0f) {
+                std::snprintf(banner, sizeof(banner), "%s", strings::kPadReady);
+                banner_col = {0.42f, 0.92f, 0.56f, 1.0f};
+            } else if (snapshot.heli.fuel <= snapshot.fuel_capacity * 0.20f &&
+                       snapshot.heli.engine != EngineState::Crashed) {
+                std::snprintf(banner, sizeof(banner), "%s", strings::kLowFuel);
+                banner_col = {1.00f, 0.62f, 0.22f, 1.0f};
+            }
 
-        char line1[64];
-        char line2[64];
-        char line3[64];
-        char line4[64];
-        const float horiz_spd = std::hypot(snapshot.heli.vel.x, snapshot.heli.vel.z);
-        const int rpm_pct = static_cast<int>(snapshot.heli.rotor_rpm * 100.0f + 0.5f);
-
-        std::snprintf(line1, sizeof(line1), "FPS:%3d DRAWS:%2d CH:%2d/%2d",
-                      static_cast<int>(snapshot.fps + 0.5f), last_draw_calls_,
-                      terrain_renderer_.last_visible_chunks(), terrain_renderer_.total_chunks());
-        std::snprintf(line2, sizeof(line2), "MOT:%-7s RPM:%3d%%",
-                      engine_label(snapshot.heli.engine), rpm_pct);
-        std::snprintf(line3, sizeof(line3), "ALT:%4.1fM  VEL:%4.1f", snapshot.heli.agl_m,
-                      horiz_spd);
-        std::snprintf(line4, sizeof(line4), "MAPA:%-12s", map.id.c_str());
-
-        debug_font_.draw_text(8.0f, 6.0f, line1, {0.96f, 0.96f, 0.94f, 1.0f});
-        debug_font_.draw_text(8.0f, 16.0f, line2, {1.00f, 0.85f, 0.29f, 1.0f});
-        debug_font_.draw_text(8.0f, 26.0f, line3, {0.56f, 0.82f, 0.94f, 1.0f});
-        debug_font_.draw_text(8.0f, 36.0f, line4, {0.64f, 0.82f, 0.35f, 1.0f});
-
-        if (snapshot.heli.engine == EngineState::Off ||
-            snapshot.heli.engine == EngineState::Crashed) {
-            const char* hint = (snapshot.heli.engine == EngineState::Crashed)
-                                   ? strings::kHintCrashed
-                                   : strings::kHintStart;
-            debug_font_.draw_rect(4.0f, 164.0f, 206.0f, 12.0f, {0.06f, 0.07f, 0.13f, 0.80f});
-            debug_font_.draw_text(8.0f, 165.0f, hint, {1.00f, 0.85f, 0.29f, 1.0f});
+            if (banner[0] != '\0') {
+                int len = 0;
+                while (banner[len] != '\0') {
+                    ++len;
+                }
+                const float bw = static_cast<float>(len * 6 + 8);
+                const float bx = std::round((static_cast<float>(kInternalWidth) - bw) * 0.5f);
+                debug_font_.draw_rect(bx, 52.0f, bw, 12.0f, {0.06f, 0.07f, 0.13f, 0.85f});
+                debug_font_.draw_text(bx + 4.0f, 53.0f, banner, banner_col);
+            }
         }
+
+        if (snapshot.show_debug_overlay) {
+            debug_font_.draw_rect(4.0f, 4.0f, 186.0f, 44.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+
+            char line1[64];
+            char line2[64];
+            char line3[64];
+            char line4[64];
+            const float horiz_spd = std::hypot(snapshot.heli.vel.x, snapshot.heli.vel.z);
+            const int rpm_pct = static_cast<int>(snapshot.heli.rotor_rpm * 100.0f + 0.5f);
+
+            std::snprintf(line1, sizeof(line1), "FPS:%3d DRAWS:%2d CH:%2d/%2d",
+                          static_cast<int>(snapshot.fps + 0.5f), last_draw_calls_,
+                          terrain_renderer_.last_visible_chunks(),
+                          terrain_renderer_.total_chunks());
+            std::snprintf(line2, sizeof(line2), "MOT:%-7s RPM:%3d%%",
+                          engine_label(snapshot.heli.engine), rpm_pct);
+            std::snprintf(line3, sizeof(line3), "ALT:%4.1fM  VEL:%4.1f", snapshot.heli.agl_m,
+                          horiz_spd);
+            std::snprintf(line4, sizeof(line4), "MAPA:%-12s", map.id.c_str());
+
+            debug_font_.draw_text(8.0f, 6.0f, line1, {0.96f, 0.96f, 0.94f, 1.0f});
+            debug_font_.draw_text(8.0f, 16.0f, line2, {1.00f, 0.85f, 0.29f, 1.0f});
+            debug_font_.draw_text(8.0f, 26.0f, line3, {0.56f, 0.82f, 0.94f, 1.0f});
+            debug_font_.draw_text(8.0f, 36.0f, line4, {0.64f, 0.82f, 0.35f, 1.0f});
+
+            if (snapshot.heli.engine == EngineState::Off ||
+                snapshot.heli.engine == EngineState::Crashed) {
+                const char* hint = (snapshot.heli.engine == EngineState::Crashed)
+                                       ? strings::kHintCrashed
+                                       : strings::kHintStart;
+                debug_font_.draw_rect(4.0f, 164.0f, 206.0f, 12.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+                debug_font_.draw_text(8.0f, 165.0f, hint, {1.00f, 0.85f, 0.29f, 1.0f});
+            }
+        }
+        debug_font_.flush(ui_shader_, kInternalWidth, kInternalHeight, draws);
     }
-    debug_font_.flush(ui_shader_, kInternalWidth, kInternalHeight, draws);
 
     // 3. Blit 320x180 FBO to default framebuffer with GL_NEAREST integer scaling & black bars
     Framebuffer::bind_default();
