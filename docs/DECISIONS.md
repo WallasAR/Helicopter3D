@@ -72,6 +72,17 @@
 - **Choice:** Snapshot starting fuel/HP/MG/missiles when landing on a servicing pad and linearly restore permitted resources over `3.0 s` (`service_timer_s_`), keeping partial gains if the player lifts off early; while idle on a refueling pad above `capacity - 1.5`, silently keep fuel topped off instead of restarting the 3 s cycle every tick.
 - **Rationale:** Matches the ~3 s resupply cadence regardless of depletion depth while preventing idle engine spooling on a pad from repeatedly triggering `"REABASTECENDO"`.
 
+## 2026-12-09 — Phase 6: Missions, Game Flow, Upgrades, Skins, and Persistence
+
+### D016: Combined Map Selection + Workshop/Skins Screen (`MapSelect`)
+- **Choice:** Combine the 3-map campaign cards, 4 upgrade rows (`Rotor`, `Armor`, `Fuel`, `Ammo`), and unlockable 5-skin thumbnail selector into a single split-column `MapSelect` screen (`Menu -> MapSelect -> Briefing -> Playing -> Result`) with shared `UiRect` hitboxes for both `BitmapFont`/`MenuRenderer` rendering and 320x180 mouse picking.
+- **Rationale:** Keeps navigation fast (2 clicks/presses to launch from Menu) while keeping UI button hit-testing and rendering locked together with zero dynamic UI widget allocations.
+
+### D017: Asynchronous `IDBFS` Reload Hook on Emscripten Web Builds
+- **Choice:** Mount Emscripten `IDBFS` at `/save` during `Platform::init()`, sync existing saves asynchronously via `FS.syncfs(true, ...)` calling exported `_h3d_on_idbfs_ready`, and flush back via `FS.syncfs(false, ...)` after each upgrade/skin/result write; use `emscripten_run_script` raw strings instead of zero-arg `EM_ASM` to satisfy `-Wpedantic -Werror`.
+- **Rationale:** Avoids blocking startup while ensuring IndexedDB persistence reloads cleanly across browser sessions and obeys strict C++17 pedantic warning flags.
+
+
 
 
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [phase-6] - 2026-12-09
+- Implemented zero-allocation data-driven `MissionSystem` (`Destroy`, `Land` with `after` dependency gating, ordered `Checkpoints` with par-time bonus, `Rescue`, `Deliver`), combo scoring (`x1..x5` within 6 s window), and `Bronze`/`Silver`/`Gold` medals.
+- Implemented `PlayerProfile` meta-progression (credits, 4 upgrade tracks: `Rotor`, `Armor`, `Fuel`, `Ammo`, 5 unlockable helicopter skins applied to `HeliModel`, per-map records/medals) with JSON serialization (`profile_storage`) backed by `SDL_GetPrefPath` (native) and `/save` `IDBFS` (Web).
+- Added 3D mission markers (`MissionRenderer`: checkpoint rings and stranded survivors with pulsing beacons) and pixel-crisp `MenuRenderer` screens (`Menu -> MapSelect/Workshop -> Briefing -> Playing -> Result`) with keyboard and 320x180 viewport-mapped mouse navigation.
+- Added automated unit tests for objective dependencies, combo scoring, medals, profile upgrades/skin unlocks, save roundtrip, and map objective conversion across all 3 maps.
+
 ## [phase-5] - 2026-12-09
 - Implemented fuel burn in `HelicopterSim` (`fuel_base_rate_per_s = 1.0/s`, `+50%` at max horizontal speed), engine cutout/freefall when fuel empties mid-air, and startup lock when empty.
 - Added exact touchdown metrics (`touchdown_just_occurred`, vertical speed, max tilt) and zero-allocation `HelipadSystem` evaluating soft landings (`vy < 2 m/s`, `tilt < 10 deg`, inside pad -> `+250` score `"POUSO PERFEITO! +250"`) and ~3 s grounded refuel/rearm/repair service.
