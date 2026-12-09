@@ -32,6 +32,7 @@ add_library(h3d_content STATIC
   src/content/atlas_loader.cpp
   src/content/enemy_loader.cpp
   src/content/map_loader.cpp
+  src/content/profile_storage.cpp
   src/content/tuning_loader.cpp
 )
 target_include_directories(h3d_content PUBLIC "${CMAKE_SOURCE_DIR}/src")
@@ -102,7 +103,8 @@ if(EMSCRIPTEN)
     "SHELL:-sALLOW_MEMORY_GROWTH=1"
     "SHELL:-sINITIAL_MEMORY=33554432"
     "SHELL:-sSTACK_SIZE=262144"
-    "SHELL:-sEXPORTED_FUNCTIONS=['_main','_h3d_unlock_audio']"
+    "SHELL:-lidbfs.js"
+    "SHELL:-sEXPORTED_FUNCTIONS=['_main','_h3d_unlock_audio','_h3d_on_idbfs_ready']"
     "SHELL:-sEXPORTED_RUNTIME_METHODS=['ccall','HEAPF32']"
   )
   add_custom_command(TARGET helicopter3d POST_BUILD

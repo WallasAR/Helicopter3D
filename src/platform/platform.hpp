@@ -4,10 +4,11 @@
 #include "core/result.hpp"
 
 #include <functional>
+#include <string>
 
 namespace h3d {
 
-/// Platform abstraction owning the SDL2 window, GL context, main loop, and audio unlock state.
+/// Platform abstraction owning the SDL2 window, GL context, main loop, audio, and save storage.
 class Platform {
   public:
     using FrameCallback = std::function<bool(float dt_s, const InputState& input, int w, int h)>;
@@ -26,6 +27,12 @@ class Platform {
     bool is_audio_unlocked() const {
         return audio_unlocked_;
     }
+
+    /// Persistent profile path (`SDL_GetPrefPath` on native, `/save/profile.json` IDBFS on Web).
+    std::string save_file_path() const;
+    void flush_save_storage();
+    bool poll_save_synced();
+    void mark_idbfs_synced();
 
     /// Enters the main loop (blocking on native, rAF callback on Emscripten).
     void run(FrameCallback on_frame);

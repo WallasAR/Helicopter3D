@@ -5,6 +5,7 @@
 #include "content/atlas_loader.hpp"
 #include "content/enemy_loader.hpp"
 #include "content/map_loader.hpp"
+#include "content/profile_storage.hpp"
 #include "content/tuning_loader.hpp"
 #include "core/collision/world_collision.hpp"
 #include "core/combat/combat.hpp"
@@ -846,6 +847,46 @@ TEST_CASE("PlayerProfile records results, buys upgrades, unlocks skins, and boos
     profile.apply_upgrades(ft, wt);
     CHECK(wt.player_max_hp == doctest::Approx(125.0f));
     CHECK(ft.fuel_capacity == doctest::Approx(120.0f));
+}
+
+TEST_CASE("profile_storage roundtrips PlayerProfile and converts all 3 map objectives") {
+    const std::string assets_dir = H3D_TEST_ASSETS_DIR;
+    for (const char* id : {"teste_01", "deserto_02", "floresta_03"}) {
+        auto map_res = h3d::load_map_from_dir(assets_dir + "/maps/" + id, assets_dir);
+        REQUIRE(map_res.is_ok());
+        std::vector<h3d::MissionObjectiveInput> objs;
+        std::vector<h3d::MissionCheckpointInput> cps;
+        const auto conv = h3d::build_mission_inputs(map_res.value(), objs, cps);
+        REQUIRE(conv.is_ok());
+        CHECK(objs.size() == 4);
+        CHECK(!cps.empty());
+    }
+
+    h3d::PlayerProfile src;
+    src.record_mission_result("teste_01", h3d::MissionOutcome::Victory, 4100, h3d::MedalRank::Gold,
+                              110.0f, 3);
+    src.buy_upgrade(h3d::UpgradeKind::Rotor);
+    src.select_skin(4);
+
+    const auto tmp_file = std::filesystem::temp_directory_path() / "h3d_save_test" / "profile.json";
+    std::filesystem::remove_all(tmp_file.parent_path());
+
+    REQUIRE(h3d::save_profile_file(tmp_file.string(), src).is_ok());
+    auto loaded_res = h3d::load_profile_file(tmp_file.string());
+    REQUIRE(loaded_res.is_ok());
+    const h3d::PlayerProfile& dst = loaded_res.value();
+
+    CHECK(dst.credits == src.credits);
+    CHECK(dst.lifetime_score == src.lifetime_score);
+    CHECK(dst.selected_skin == 4);
+    CHECK(dst.upgrade_level(h3d::UpgradeKind::Rotor) == 1);
+    const auto* rec = dst.find_record("teste_01");
+    REQUIRE(rec != nullptr);
+    CHECK(rec->best_score == 4100);
+    CHECK(rec->best_medal == h3d::MedalRank::Gold);
+    CHECK(rec->completed);
+
+    std::filesystem::remove_all(tmp_file.parent_path());
 }
 
 TEST_CASE("enemy_loader parses enemies.json and converts teste_01 spawns") {

@@ -27,6 +27,12 @@ void h3d_unlock_audio() {
         g_active_platform->unlock_audio();
     }
 }
+
+void h3d_on_idbfs_ready() {
+    if (g_active_platform != nullptr) {
+        g_active_platform->mark_idbfs_synced();
+    }
+}
 }
 
 namespace h3d {
@@ -39,6 +45,8 @@ struct Platform::Impl {
     bool running = true;
     std::uint64_t last_counter = 0;
     double inv_freq = 0.0;
+    std::string save_path;
+    bool idbfs_synced_pending = false;
     FrameCallback on_frame;
 
 #ifdef __EMSCRIPTEN__
@@ -217,6 +225,34 @@ Result<void> Platform::init(const char* title, int width, int height) {
     impl->last_counter = SDL_GetPerformanceCounter();
     impl->inv_freq = 1.0 / static_cast<double>(SDL_GetPerformanceFrequency());
 
+#ifdef __EMSCRIPTEN__
+    impl->save_path = "/save/profile.json";
+    EM_ASM({
+        try {
+            FS.mkdir('/save');
+        } catch (e) {
+        }
+        try {
+            FS.mount(IDBFS, {}, '/save');
+            FS.syncfs(
+                true, function(err) {
+                    if (!err) {
+                        Module.ccall('h3d_on_idbfs_ready', null, [], []);
+                    }
+                });
+        } catch (e) {
+            console.warn('IDBFS mount fallback:', e);
+        }
+    });
+#else
+    if (char* pref = SDL_GetPrefPath("Helicopter3D", "Remaster")) {
+        impl->save_path = (std::filesystem::path(pref) / "profile.json").string();
+        SDL_free(pref);
+    } else {
+        impl->save_path = "save/profile.json";
+    }
+#endif
+
     impl_ = impl.release();
     g_active_platform = this;
 
@@ -288,6 +324,40 @@ void Platform::get_drawable_size(int& out_width, int& out_height) const {
         return;
     }
     SDL_GL_GetDrawableSize(impl_->window, &out_width, &out_height);
+}
+
+std::string Platform::save_file_path() const {
+    return (impl_ != nullptr) ? impl_->save_path : "save/profile.json";
+}
+
+void Platform::flush_save_storage() {
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        try {
+            FS.syncfs(
+                false, function(err) {
+                    if (err) {
+                        console.warn('IDBFS flush warning:', err);
+                    }
+                });
+        } catch (e) {
+        }
+    });
+#endif
+}
+
+bool Platform::poll_save_synced() {
+    if (impl_ != nullptr && impl_->idbfs_synced_pending) {
+        impl_->idbfs_synced_pending = false;
+        return true;
+    }
+    return false;
+}
+
+void Platform::mark_idbfs_synced() {
+    if (impl_ != nullptr) {
+        impl_->idbfs_synced_pending = true;
+    }
 }
 
 } // namespace h3d
