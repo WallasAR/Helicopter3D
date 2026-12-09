@@ -2,6 +2,7 @@
 
 #include "content/asset_path.hpp"
 #include "core/math/viewport.hpp"
+#include "core/world/helipad.hpp"
 #include "game/strings.hpp"
 
 #include <glm/geometric.hpp>
@@ -281,8 +282,8 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
 
     // 2. Pixel-crisp combat HUD + debug telemetry overlay at 320x180 inside the FBO
     if (snapshot.combat != nullptr) {
-        hud_overlay_.draw(ui_shader_, *snapshot.combat, snapshot.heli, snapshot.aim_dir,
-                          proj * view, kInternalWidth, kInternalHeight,
+        hud_overlay_.draw(ui_shader_, *snapshot.combat, snapshot.heli, snapshot.fuel_capacity,
+                          snapshot.aim_dir, proj * view, kInternalWidth, kInternalHeight,
                           snapshot.interpolation_alpha, draws);
     }
 
@@ -297,6 +298,42 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
         debug_font_.draw_rect(250.0f, 4.0f, 66.0f, 24.0f, {0.06f, 0.07f, 0.13f, 0.80f});
         debug_font_.draw_text(254.0f, 6.0f, combat_line1, {1.00f, 0.56f, 0.42f, 1.0f});
         debug_font_.draw_text(254.0f, 16.0f, combat_line2, {1.00f, 0.85f, 0.29f, 1.0f});
+    }
+
+    // Fuel / helipad / perfect landing status banner
+    {
+        char banner[64] = {};
+        glm::vec4 banner_col{1.0f, 0.85f, 0.29f, 1.0f};
+        if (snapshot.heli.fuel <= 0.0f && snapshot.heli.engine != EngineState::Crashed) {
+            std::snprintf(banner, sizeof(banner), "%s", strings::kNoFuel);
+            banner_col = {1.00f, 0.30f, 0.25f, 1.0f};
+        } else if (snapshot.helipads != nullptr &&
+                   snapshot.helipads->perfect_banner_timer() > 0.0f) {
+            std::snprintf(banner, sizeof(banner), "%s", strings::kPerfectLanding);
+            banner_col = {1.00f, 0.85f, 0.29f, 1.0f};
+        } else if (snapshot.helipads != nullptr && snapshot.helipads->is_servicing()) {
+            const int pct = static_cast<int>(snapshot.helipads->service_progress() * 100.0f + 0.5f);
+            std::snprintf(banner, sizeof(banner), "%s %d%%", strings::kPadServicing, pct);
+            banner_col = {0.42f, 0.92f, 0.56f, 1.0f};
+        } else if (snapshot.helipads != nullptr && snapshot.helipads->service_done_timer() > 0.0f) {
+            std::snprintf(banner, sizeof(banner), "%s", strings::kPadReady);
+            banner_col = {0.42f, 0.92f, 0.56f, 1.0f};
+        } else if (snapshot.heli.fuel <= snapshot.fuel_capacity * 0.20f &&
+                   snapshot.heli.engine != EngineState::Crashed) {
+            std::snprintf(banner, sizeof(banner), "%s", strings::kLowFuel);
+            banner_col = {1.00f, 0.62f, 0.22f, 1.0f};
+        }
+
+        if (banner[0] != '\0') {
+            int len = 0;
+            while (banner[len] != '\0') {
+                ++len;
+            }
+            const float bw = static_cast<float>(len * 6 + 8);
+            const float bx = std::round((static_cast<float>(kInternalWidth) - bw) * 0.5f);
+            debug_font_.draw_rect(bx, 52.0f, bw, 12.0f, {0.06f, 0.07f, 0.13f, 0.85f});
+            debug_font_.draw_text(bx + 4.0f, 53.0f, banner, banner_col);
+        }
     }
 
     if (snapshot.show_debug_overlay) {

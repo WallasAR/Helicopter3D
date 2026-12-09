@@ -116,8 +116,9 @@ void HudOverlay::push_quad(std::vector<UiVertex>& dst, std::size_t& count, float
 }
 
 void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
-                      const HelicopterState& heli, glm::vec3 aim_dir, const glm::mat4& view_proj,
-                      int screen_w, int screen_h, float alpha, int& out_draw_calls) {
+                      const HelicopterState& heli, float fuel_capacity, glm::vec3 aim_dir,
+                      const glm::mat4& view_proj, int screen_w, int screen_h, float alpha,
+                      int& out_draw_calls) {
     if (!initialized_) {
         return;
     }
@@ -181,7 +182,8 @@ void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
         }
     }
 
-    // 4. Bottom-left Health & MG Ammo bars + Missile icon
+    // 4. Bottom-left Fuel, Health & MG Ammo bars + Missile icon
+    const float fuel_frac = std::clamp(heli.fuel / std::max(1.0f, fuel_capacity), 0.0f, 1.0f);
     const float hp_frac =
         std::clamp(combat.player_hp() / std::max(1.0f, combat.player_max_hp()), 0.0f, 1.0f);
     const float ammo_frac = std::clamp(static_cast<float>(combat.mg_ammo()) /
@@ -189,15 +191,35 @@ void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
                                        0.0f, 1.0f);
 
     const AtlasRect* bar_frame = hud_atlas_.find_rect("bar_frame");
+    const AtlasRect* fuel_fill =
+        hud_atlas_.find_rect(fuel_frac <= 0.20f ? "bar_fill_danger" : "bar_fill_fuel");
     const AtlasRect* hp_fill =
         hud_atlas_.find_rect(hp_frac <= 0.30f ? "bar_fill_danger" : "bar_fill_health");
     const AtlasRect* ammo_fill = hud_atlas_.find_rect("bar_fill_ammo");
+    const AtlasRect* icon_fuel = hud_atlas_.find_rect("icon_fuel");
     const AtlasRect* icon_hp = hud_atlas_.find_rect("icon_health");
     const AtlasRect* icon_ammo = hud_atlas_.find_rect("icon_ammo");
     const AtlasRect* icon_msl = hud_atlas_.find_rect("icon_missile");
 
+    if (bar_frame && fuel_fill && icon_fuel) {
+        const float y_fuel = 114.0f;
+        push_quad(hud_verts_, hud_vert_count_, 5.0f, y_fuel - 2.0f,
+                  static_cast<float>(icon_fuel->w), static_cast<float>(icon_fuel->h),
+                  hud_atlas_.uv_rect(*icon_fuel), glm::vec4(1.0f));
+        push_quad(hud_verts_, hud_vert_count_, 19.0f, y_fuel, static_cast<float>(bar_frame->w),
+                  static_cast<float>(bar_frame->h), hud_atlas_.uv_rect(*bar_frame),
+                  glm::vec4(1.0f));
+        if (fuel_frac > 0.0f) {
+            AtlasRect crop = *fuel_fill;
+            crop.w = std::max(
+                1, static_cast<int>(std::round(static_cast<float>(fuel_fill->w) * fuel_frac)));
+            push_quad(hud_verts_, hud_vert_count_, 20.0f, y_fuel + 2.0f, static_cast<float>(crop.w),
+                      static_cast<float>(crop.h), hud_atlas_.uv_rect(crop, 0.0f), glm::vec4(1.0f));
+        }
+    }
+
     if (bar_frame && hp_fill && icon_hp) {
-        const float y_hp = 128.0f;
+        const float y_hp = 126.0f;
         push_quad(hud_verts_, hud_vert_count_, 5.0f, y_hp, static_cast<float>(icon_hp->w),
                   static_cast<float>(icon_hp->h), hud_atlas_.uv_rect(*icon_hp), glm::vec4(1.0f));
         push_quad(hud_verts_, hud_vert_count_, 19.0f, y_hp, static_cast<float>(bar_frame->w),
@@ -213,7 +235,7 @@ void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
     }
 
     if (bar_frame && ammo_fill && icon_ammo) {
-        const float y_mg = 140.0f;
+        const float y_mg = 138.0f;
         push_quad(hud_verts_, hud_vert_count_, 5.0f, y_mg - 2.0f, static_cast<float>(icon_ammo->w),
                   static_cast<float>(icon_ammo->h), hud_atlas_.uv_rect(*icon_ammo),
                   glm::vec4(1.0f));
@@ -230,7 +252,7 @@ void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
     }
 
     if (icon_msl) {
-        const float y_msl = 152.0f;
+        const float y_msl = 150.0f;
         for (int i = 0; i < combat.missiles_ammo(); ++i) {
             push_quad(hud_verts_, hud_vert_count_, 5.0f + static_cast<float>(i) * 14.0f, y_msl,
                       static_cast<float>(icon_msl->w) * 0.72f,

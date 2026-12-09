@@ -34,8 +34,8 @@ class HudOverlay {
     void shutdown();
 
     void draw(const ShaderProgram& ui_shader, const CombatSim& combat, const HelicopterState& heli,
-              glm::vec3 aim_dir, const glm::mat4& view_proj, int screen_w, int screen_h,
-              float alpha, int& out_draw_calls);
+              float fuel_capacity, glm::vec3 aim_dir, const glm::mat4& view_proj, int screen_w,
+              int screen_h, float alpha, int& out_draw_calls);
 
   private:
     void push_quad(std::vector<UiVertex>& dst, std::size_t& count, float x, float y, float w,

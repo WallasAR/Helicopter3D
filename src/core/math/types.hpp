@@ -8,6 +8,7 @@
 namespace h3d {
 
 class CombatSim;
+class HelipadSystem;
 class ParticlePool;
 struct MapData;
 
@@ -40,10 +41,12 @@ struct FrameSnapshot {
     float sim_time_s = 0.0f;
     HelicopterState heli{};
     float ground_y_under_heli = 0.0f;
+    float fuel_capacity = 100.0f;
     glm::vec3 cam_pos{0.0f, 5.0f, 10.0f};
     glm::vec3 cam_target{0.0f, 1.5f, 0.0f};
     const ParticlePool* particles = nullptr;
     const CombatSim* combat = nullptr;
+    const HelipadSystem* helipads = nullptr;
     const MapData* map = nullptr;
     glm::vec3 aim_dir{0.0f, 0.0f, -1.0f};
     float fps = 60.0f;
