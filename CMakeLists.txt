@@ -15,6 +15,8 @@ add_library(h3d_core STATIC
   src/core/combat/combat.cpp
   src/core/flight/chase_camera.cpp
   src/core/flight/helicopter.cpp
+  src/core/meta/profile.cpp
+  src/core/mission/mission.cpp
   src/core/sim/clock.cpp
   src/core/sim/particles.cpp
   src/core/world/helipad.cpp

@@ -12,6 +12,8 @@
 #include "core/flight/helicopter.hpp"
 #include "core/math/types.hpp"
 #include "core/math/viewport.hpp"
+#include "core/meta/profile.hpp"
+#include "core/mission/mission.hpp"
 #include "core/result.hpp"
 #include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
@@ -697,6 +699,153 @@ TEST_CASE("HelipadSystem detects perfect landing and completes 3s refuel/rearm/r
     CHECK(combat.player_hp() == doctest::Approx(combat.player_max_hp()));
     CHECK(combat.mg_ammo() == combat.mg_max_ammo());
     CHECK(combat.missiles_ammo() == combat.missiles_max_ammo());
+}
+
+TEST_CASE("MissionSystem tracks objectives with dependencies, combos, checkpoints, rescues, and "
+          "medals") {
+    h3d::TerrainField terrain;
+    std::vector<float> heights(64 * 64, 0.0f);
+    std::vector<std::uint8_t> mats(64 * 64, 0);
+    terrain.init(64, 64, 2.0f, 40.0f, 0.0f, heights, mats);
+
+    h3d::CombatSim combat;
+    std::vector<h3d::EnemySpawnInput> spawns = {
+        {h3d::EnemyType::AaTank, {40.0f, 40.0f}, 0.0f, {}},
+    };
+    combat.reset(spawns, terrain);
+
+    std::vector<h3d::HelipadZone> pads = {
+        {{20.0f, 20.0f}, 8.0f, true, true, true},
+    };
+    std::vector<h3d::MissionObjectiveInput> objs = {
+        {"obj_aa",
+         h3d::ObjectiveKind::Destroy,
+         h3d::EnemyType::AaTank,
+         -1,
+         1,
+         0.0f,
+         true,
+         1000,
+         {}},
+        {"obj_land",
+         h3d::ObjectiveKind::Land,
+         h3d::EnemyType::AaTank,
+         0,
+         1,
+         0.0f,
+         true,
+         500,
+         {"obj_aa"}},
+        {"obj_rings",
+         h3d::ObjectiveKind::Checkpoints,
+         h3d::EnemyType::AaTank,
+         -1,
+         1,
+         60.0f,
+         false,
+         400,
+         {}},
+        {"obj_rescue",
+         h3d::ObjectiveKind::Rescue,
+         h3d::EnemyType::AaTank,
+         -1,
+         1,
+         0.0f,
+         false,
+         600,
+         {}},
+    };
+    std::vector<h3d::MissionCheckpointInput> cps = {{{30.0f, 30.0f}, 8.0f, 9.0f}};
+    std::vector<glm::vec2> survs = {{35.0f, 35.0f}};
+
+    h3d::MissionSystem mission;
+    mission.reset(objs, cps, survs, pads, terrain, {1200, 2000, 3000}, 600.0f);
+
+    h3d::HelicopterState heli{};
+    heli.engine = h3d::EngineState::On;
+    heli.agl_m = 4.0f;
+    heli.grounded = true;
+    heli.pos = {20.0f, 0.9f, 20.0f};
+
+    h3d::CombatStepEvents cev{};
+    h3d::HelipadStepEvents pev{};
+    pev.inside_pad = true;
+    pev.pad_index = 0;
+
+    // 1. Land objective is locked behind obj_aa, so landing early does NOT finish it
+    mission.step(h3d::kFixedDt, heli, combat, cev, pev);
+    CHECK(mission.objectives()[1].unlocked == false);
+    CHECK(mission.objectives()[1].completed == false);
+    CHECK(mission.outcome() == h3d::MissionOutcome::Active);
+
+    // 2. Pass checkpoint & rescue survivor -> combo builds up
+    heli.grounded = false;
+    heli.pos = {30.0f, 8.0f, 30.0f};
+    const auto ev_cp = mission.step(h3d::kFixedDt, heli, combat, cev, h3d::HelipadStepEvents{});
+    CHECK(ev_cp.checkpoint_passed_now);
+    CHECK(mission.objectives()[2].completed);
+
+    heli.pos = {35.0f, 3.0f, 35.0f};
+    heli.agl_m = 2.1f;
+    const auto ev_res = mission.step(h3d::kFixedDt, heli, combat, cev, h3d::HelipadStepEvents{});
+    CHECK(ev_res.survivor_rescued_now);
+    CHECK(mission.objectives()[3].completed);
+    CHECK(mission.combo_multiplier() >= 2);
+
+    // 3. Kill AA tank -> obj_aa finishes and unlocks obj_land
+    h3d::ParticlePool particles;
+    h3d::Prng rng(555ULL);
+    const glm::vec3 to_tank = glm::normalize(combat.enemy_center(combat.enemies()[0]) -
+                                             (heli.pos + glm::vec3(0.0f, -0.35f, -1.6f)));
+    h3d::CombatInput fire_in{true, false, to_tank};
+    // Align forward -Z or fire directly at tank until dead
+    heli.pos = {40.0f, 8.0f, 52.0f};
+    for (int i = 0; i < 90 && combat.enemies()[0].alive; ++i) {
+        h3d::CombatInput fin{true, false,
+                             glm::normalize(combat.enemy_center(combat.enemies()[0]) -
+                                            (heli.pos + glm::vec3(0.0f, -0.35f, -1.6f)))};
+        cev = combat.step(h3d::kFixedDt, fin, heli, terrain, particles, rng);
+        mission.step(h3d::kFixedDt, heli, combat, cev, h3d::HelipadStepEvents{});
+    }
+    REQUIRE(!combat.enemies()[0].alive);
+    CHECK(mission.objectives()[0].completed);
+    CHECK(mission.objectives()[1].unlocked);
+    CHECK(mission.outcome() == h3d::MissionOutcome::Active);
+
+    // 4. Now land on pad 0 -> Victory + Gold medal
+    heli.pos = {20.0f, 0.9f, 20.0f};
+    heli.grounded = true;
+    const auto end_ev = mission.step(h3d::kFixedDt, heli, combat, h3d::CombatStepEvents{}, pev);
+    CHECK(end_ev.outcome_changed_now);
+    CHECK(mission.outcome() == h3d::MissionOutcome::Victory);
+    CHECK(mission.medal() == h3d::MedalRank::Gold);
+}
+
+TEST_CASE("PlayerProfile records results, buys upgrades, unlocks skins, and boosts tuning") {
+    h3d::PlayerProfile profile;
+    CHECK(profile.skins_unlocked[0] == true);
+    CHECK(profile.skins_unlocked[1] == false);
+
+    const auto reward = profile.record_mission_result("teste_01", h3d::MissionOutcome::Victory,
+                                                      3600, h3d::MedalRank::Gold, 95.0f, 3);
+    CHECK(reward.credits_earned == 1800);
+    CHECK(reward.new_best_score);
+    CHECK(profile.skins_unlocked[1]); // >= 1 medal unlocks skin_desert
+    CHECK(profile.skins_unlocked[4]); // Gold medal unlocks skin_blackops
+    CHECK(profile.select_skin(4));
+
+    REQUIRE(profile.can_buy_upgrade(h3d::UpgradeKind::Armor));
+    CHECK(profile.buy_upgrade(h3d::UpgradeKind::Armor));
+    CHECK(profile.upgrade_level(h3d::UpgradeKind::Armor) == 1);
+    REQUIRE(profile.can_buy_upgrade(h3d::UpgradeKind::Fuel));
+    CHECK(profile.buy_upgrade(h3d::UpgradeKind::Fuel));
+    CHECK(profile.credits == 1000);
+
+    h3d::FlightTuning ft{};
+    h3d::WeaponTuning wt{};
+    profile.apply_upgrades(ft, wt);
+    CHECK(wt.player_max_hp == doctest::Approx(125.0f));
+    CHECK(ft.fuel_capacity == doctest::Approx(120.0f));
 }
 
 TEST_CASE("enemy_loader parses enemies.json and converts teste_01 spawns") {
