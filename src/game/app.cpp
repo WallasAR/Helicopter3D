@@ -2,8 +2,10 @@
 
 #include "content/asset_path.hpp"
 #include "content/enemy_loader.hpp"
+#include "content/profile_storage.hpp"
 #include "content/tuning_loader.hpp"
 #include "core/collision/world_collision.hpp"
+#include "core/math/viewport.hpp"
 #include "game/strings.hpp"
 
 #include <algorithm>
@@ -29,9 +31,19 @@ Result<void> App::load_map_by_index(std::size_t index) {
         return Result<void>::err(spawns_res.error().message);
     }
 
+    std::vector<MissionObjectiveInput> objs;
+    std::vector<MissionCheckpointInput> cps;
+    auto miss_res = build_mission_inputs(map_res.value(), objs, cps);
+    if (miss_res.is_err()) {
+        return Result<void>::err(miss_res.error().message);
+    }
+
     current_map_ = std::move(map_res.value());
     current_spawns_ = std::move(spawns_res.value());
+    current_objectives_ = std::move(objs);
+    current_checkpoints_ = std::move(cps);
     current_map_index_ = index;
+    ui_.selected_map_index = static_cast<int>(index);
 
     current_helipads_.clear();
     current_helipads_.reserve(current_map_.helipads.size());
@@ -44,9 +56,19 @@ Result<void> App::load_map_by_index(std::size_t index) {
         return ren_map;
     }
 
-    FlightTuning tuned = base_tuning_;
-    tuned.max_altitude_m = current_map_.max_altitude_m;
-    heli_.set_tuning(tuned);
+    start_active_mission();
+    return Result<void>::ok();
+}
+
+void App::start_active_mission() {
+    FlightTuning tuned_flight = base_tuning_;
+    tuned_flight.max_altitude_m = current_map_.max_altitude_m;
+    WeaponTuning tuned_weapons = base_weapons_;
+    profile_.apply_upgrades(tuned_flight, tuned_weapons);
+
+    heli_.set_tuning(tuned_flight);
+    combat_.set_weapon_tuning(tuned_weapons);
+    (void)renderer_.set_heli_skin(PlayerProfile::skin_id(profile_.selected_skin));
 
     const float spawn_gy =
         current_map_.terrain.height_at(current_map_.spawn_pos.x, current_map_.spawn_pos.y, true);
@@ -55,8 +77,203 @@ Result<void> App::load_map_by_index(std::size_t index) {
     particles_.clear();
     combat_.reset(current_spawns_, current_map_.terrain);
     helipads_.reset(current_helipads_);
+    mission_.reset(
+        current_objectives_, current_checkpoints_, current_map_.survivors, current_helipads_,
+        current_map_.terrain,
+        {current_map_.medals.bronze, current_map_.medals.silver, current_map_.medals.gold},
+        static_cast<float>(current_map_.time_limit_s));
+
     last_aim_dir_ = heli_.forward_xz();
-    return Result<void>::ok();
+    result_delay_s_ = 0.0f;
+    result_recorded_ = false;
+    pending_toggle_engine_ = false;
+    pending_reset_ = false;
+    pending_fire_secondary_ = false;
+}
+
+void App::save_profile_now() {
+    const auto res = save_profile_file(platform_.save_file_path(), profile_);
+    if (res.is_err()) {
+        std::fprintf(stderr, "Save error: %s\n", res.error().message.c_str());
+        return;
+    }
+    platform_.flush_save_storage();
+}
+
+void App::finish_mission_to_result() {
+    if (!result_recorded_) {
+        const MedalRank medal =
+            (mission_.outcome() == MissionOutcome::Victory) ? mission_.medal() : MedalRank::None;
+        const auto reward = profile_.record_mission_result(
+            current_map_.id, mission_.outcome(), mission_.total_score(), medal,
+            mission_.elapsed_s(), mission_.survivors_rescued());
+        ui_.last_credits_earned = reward.credits_earned;
+        ui_.unlocked_skin_index = reward.new_skin_unlocked ? reward.unlocked_skin_index : -1;
+        result_recorded_ = true;
+        save_profile_now();
+    }
+    ui_.result_cursor = 0;
+    ui_.screen = GameScreen::Result;
+}
+
+void App::cycle_unlocked_skin(int delta) {
+    for (int step = 1; step <= PlayerProfile::kSkinCount; ++step) {
+        const int idx = (profile_.selected_skin + delta * step + PlayerProfile::kSkinCount * 4) %
+                        PlayerProfile::kSkinCount;
+        if (profile_.select_skin(idx)) {
+            (void)renderer_.set_heli_skin(PlayerProfile::skin_id(profile_.selected_skin));
+            save_profile_now();
+            return;
+        }
+    }
+}
+
+bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
+    const ViewportRect vp =
+        compute_integer_viewport(draw_w, draw_h, kInternalWidth, kInternalHeight);
+    if (vp.width > 0 && vp.height > 0) {
+        const float lx =
+            static_cast<float>(input.mouse_drawable_x - vp.x) / static_cast<float>(vp.width);
+        const float ly =
+            static_cast<float>(input.mouse_drawable_y - vp.y) / static_cast<float>(vp.height);
+        ui_.ui_mouse_x = lx * static_cast<float>(kInternalWidth);
+        ui_.ui_mouse_y = ly * static_cast<float>(kInternalHeight);
+        ui_.ui_mouse_active = (lx >= 0.0f && lx <= 1.0f && ly >= 0.0f && ly <= 1.0f);
+    } else {
+        ui_.ui_mouse_active = false;
+    }
+
+    if (ui_.screen == GameScreen::Menu) {
+        if (input.pause_pressed) {
+#ifndef __EMSCRIPTEN__
+            return false;
+#endif
+        }
+        if (input.menu_up) {
+            ui_.menu_cursor = (ui_.menu_cursor + 2) % 3;
+        } else if (input.menu_down) {
+            ui_.menu_cursor = (ui_.menu_cursor + 1) % 3;
+        }
+
+        int activate = input.menu_confirm ? ui_.menu_cursor : -1;
+        if (input.mouse_clicked && ui_.ui_mouse_active) {
+            for (int i = 0; i < 3; ++i) {
+                if (MenuRenderer::main_menu_button(i).contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                    ui_.menu_cursor = i;
+                    activate = i;
+                    break;
+                }
+            }
+        }
+        if (activate == 0 || activate == 1) {
+            ui_.screen = GameScreen::MapSelect;
+        } else if (activate == 2) {
+#ifndef __EMSCRIPTEN__
+            return false;
+#endif
+        }
+    } else if (ui_.screen == GameScreen::MapSelect) {
+        if (input.pause_pressed) {
+            ui_.screen = GameScreen::Menu;
+            return true;
+        }
+
+        const int map_count = static_cast<int>(available_maps_.size());
+        if (input.next_map && map_count > 0) {
+            (void)load_map_by_index((current_map_index_ + 1) % available_maps_.size());
+        } else if (input.select_map_index >= 0 && input.select_map_index < map_count) {
+            (void)load_map_by_index(static_cast<std::size_t>(input.select_map_index));
+        }
+
+        if (input.menu_up) {
+            ui_.workshop_cursor = (ui_.workshop_cursor + 4) % 5;
+        } else if (input.menu_down) {
+            ui_.workshop_cursor = (ui_.workshop_cursor + 1) % 5;
+        } else if (input.menu_left) {
+            cycle_unlocked_skin(-1);
+        } else if (input.menu_right) {
+            cycle_unlocked_skin(1);
+        }
+
+        if (input.mouse_clicked && ui_.ui_mouse_active) {
+            for (int i = 0; i < std::min(3, map_count); ++i) {
+                if (MenuRenderer::map_card_rect(i).contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                    (void)load_map_by_index(static_cast<std::size_t>(i));
+                }
+            }
+            for (int i = 0; i < 4; ++i) {
+                if (MenuRenderer::upgrade_row_rect(i).contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                    ui_.workshop_cursor = i;
+                    if (profile_.buy_upgrade(static_cast<UpgradeKind>(i))) {
+                        save_profile_now();
+                    }
+                }
+            }
+            if (MenuRenderer::skin_prev_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                cycle_unlocked_skin(-1);
+            } else if (MenuRenderer::skin_next_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                cycle_unlocked_skin(1);
+            } else if (MenuRenderer::footer_back_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                ui_.screen = GameScreen::Menu;
+                return true;
+            } else if (MenuRenderer::footer_go_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                ui_.screen = GameScreen::Briefing;
+                return true;
+            }
+        }
+
+        if (input.menu_confirm) {
+            ui_.screen = GameScreen::Briefing;
+        }
+    } else if (ui_.screen == GameScreen::Briefing) {
+        if (input.pause_pressed) {
+            ui_.screen = GameScreen::MapSelect;
+            return true;
+        }
+        bool launch = input.menu_confirm;
+        if (input.mouse_clicked && ui_.ui_mouse_active) {
+            if (MenuRenderer::briefing_back_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                ui_.screen = GameScreen::MapSelect;
+                return true;
+            }
+            if (MenuRenderer::briefing_go_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                launch = true;
+            }
+        }
+        if (launch) {
+            start_active_mission();
+            ui_.screen = GameScreen::Playing;
+        }
+    } else if (ui_.screen == GameScreen::Result) {
+        if (input.pause_pressed) {
+            ui_.screen = GameScreen::MapSelect;
+            return true;
+        }
+        if (input.menu_left) {
+            ui_.result_cursor = (ui_.result_cursor + 2) % 3;
+        } else if (input.menu_right) {
+            ui_.result_cursor = (ui_.result_cursor + 1) % 3;
+        }
+        int activate = input.menu_confirm ? ui_.result_cursor : -1;
+        if (input.mouse_clicked && ui_.ui_mouse_active) {
+            for (int i = 0; i < 3; ++i) {
+                if (MenuRenderer::result_button_rect(i).contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                    ui_.result_cursor = i;
+                    activate = i;
+                    break;
+                }
+            }
+        }
+        if (activate == 0) {
+            start_active_mission();
+            ui_.screen = GameScreen::Playing;
+        } else if (activate == 1) {
+            ui_.screen = GameScreen::MapSelect;
+        } else if (activate == 2) {
+            ui_.screen = GameScreen::Menu;
+        }
+    }
+    return true;
 }
 
 Result<void> App::init() {
@@ -80,19 +297,43 @@ Result<void> App::init() {
     enemy_specs_ = enemies_res.value();
     combat_.set_enemy_specs(enemy_specs_);
 
+    auto prof_res = load_profile_file(platform_.save_file_path());
+    if (prof_res.is_ok()) {
+        profile_ = prof_res.value();
+    } else {
+        std::fprintf(stderr, "Profile load warning: %s\n", prof_res.error().message.c_str());
+    }
+
     available_maps_ = discover_maps(assets_root());
     if (available_maps_.empty()) {
         platform_.shutdown();
         return Result<void>::err("No valid map folders discovered in " + assets_root() + "/maps");
     }
 
-    // Prefer teste_01 as initial map when available
-    std::size_t initial_idx = 0;
-    for (std::size_t i = 0; i < available_maps_.size(); ++i) {
-        if (available_maps_[i] == "teste_01") {
-            initial_idx = i;
-            break;
+    // Populate map catalog ordered with teste_01 first if present
+    std::sort(available_maps_.begin(), available_maps_.end(),
+              [](const std::string& a, const std::string& b) {
+                  if (a == "teste_01") {
+                      return true;
+                  }
+                  if (b == "teste_01") {
+                      return false;
+                  }
+                  return a < b;
+              });
+
+    const std::string& root = assets_root();
+    map_catalog_.clear();
+    for (const auto& id : available_maps_) {
+        MapCatalogEntry entry{id, id, 1200, 2500, 4000};
+        auto mr = load_map_from_dir(root + "/maps/" + id, root);
+        if (mr.is_ok()) {
+            entry.name = mr.value().name;
+            entry.bronze = mr.value().medals.bronze;
+            entry.silver = mr.value().medals.silver;
+            entry.gold = mr.value().medals.gold;
         }
+        map_catalog_.push_back(std::move(entry));
     }
 
     auto ren_res = renderer_.init();
@@ -100,8 +341,12 @@ Result<void> App::init() {
         platform_.shutdown();
         return ren_res;
     }
+    renderer_.set_map_catalog(map_catalog_);
 
-    auto map_res = load_map_by_index(initial_idx);
+    ui_.screen = GameScreen::Menu;
+    ui_.map_count = static_cast<int>(available_maps_.size());
+
+    auto map_res = load_map_by_index(0);
     if (map_res.is_err()) {
         renderer_.shutdown();
         platform_.shutdown();
@@ -116,6 +361,14 @@ Result<void> App::init() {
 
 void App::step_simulation(const InputState& input) {
     const float dt = clock_.step_dt();
+
+    if (ui_.screen != GameScreen::Playing) {
+        // Gentle orbital preview behind menu/map/briefing overlays
+        chase_cam_.step(dt, heli_.state(), 0.22f, 0.0f, 0.0f);
+        particles_.step(dt);
+        return;
+    }
+
     const HelicopterState& st = heli_.state();
     const float ground_y = current_map_.terrain.height_at(st.pos.x, st.pos.z, true);
 
@@ -145,9 +398,18 @@ void App::step_simulation(const InputState& input) {
         chase_cam_.add_shake(combat_ev.camera_shake);
     }
 
-    helipads_.step(dt, heli_.mutable_state(), heli_.tuning(), combat_);
+    const auto pad_ev = helipads_.step(dt, heli_.mutable_state(), heli_.tuning(), combat_);
     if (heli_.state().fuel_empty_triggered && heli_.state().engine == EngineState::Falling) {
         chase_cam_.add_shake(0.35f);
+    }
+
+    (void)mission_.step(dt, heli_.state(), combat_, combat_ev, pad_ev);
+
+    if (mission_.outcome() != MissionOutcome::Active) {
+        result_delay_s_ += dt;
+        if (result_delay_s_ >= 1.5f) {
+            finish_mission_to_result();
+        }
     }
 
     chase_cam_.step(dt, heli_.state(), input.cam_orbit, input.cam_pitch, input.cam_zoom);
@@ -160,25 +422,20 @@ void App::step_simulation(const InputState& input) {
 }
 
 bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int draw_h) {
-    if (input.quit_requested || input.pause_pressed) {
+    if (input.quit_requested) {
         return false;
     }
-    if (input.toggle_debug) {
-        show_debug_overlay_ = !show_debug_overlay_;
+
+    if (platform_.poll_save_synced()) {
+        auto synced = load_profile_file(platform_.save_file_path());
+        if (synced.is_ok()) {
+            profile_ = synced.value();
+            (void)renderer_.set_heli_skin(PlayerProfile::skin_id(profile_.selected_skin));
+        }
     }
 
-    // Runtime map selection without recompiling
-    if (input.next_map && !available_maps_.empty()) {
-        auto res = load_map_by_index((current_map_index_ + 1) % available_maps_.size());
-        if (res.is_err()) {
-            std::fprintf(stderr, "Map switch error: %s\n", res.error().message.c_str());
-        }
-    } else if (input.select_map_index >= 0 &&
-               static_cast<std::size_t>(input.select_map_index) < available_maps_.size()) {
-        auto res = load_map_by_index(static_cast<std::size_t>(input.select_map_index));
-        if (res.is_err()) {
-            std::fprintf(stderr, "Map switch error: %s\n", res.error().message.c_str());
-        }
+    if (input.toggle_debug) {
+        show_debug_overlay_ = !show_debug_overlay_;
     }
 
     if (dt_s > 0.0001f && dt_s < 0.5f) {
@@ -186,14 +443,37 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
         fps_smoothed_ = fps_smoothed_ * 0.9f + inst_fps * 0.1f;
     }
 
-    if (input.toggle_engine) {
-        pending_toggle_engine_ = true;
-    }
-    if (input.reset_requested) {
-        pending_reset_ = true;
-    }
-    if (input.fire_secondary) {
-        pending_fire_secondary_ = true;
+    if (ui_.screen != GameScreen::Playing) {
+        if (!handle_ui_input(input, draw_w, draw_h)) {
+            return false;
+        }
+    } else {
+        if (input.pause_pressed) {
+            ui_.screen = GameScreen::MapSelect;
+        }
+        // Quick map switch in active flight remains supported
+        if (input.next_map && !available_maps_.empty()) {
+            auto res = load_map_by_index((current_map_index_ + 1) % available_maps_.size());
+            if (res.is_err()) {
+                std::fprintf(stderr, "Map switch error: %s\n", res.error().message.c_str());
+            }
+        } else if (input.select_map_index >= 0 &&
+                   static_cast<std::size_t>(input.select_map_index) < available_maps_.size()) {
+            auto res = load_map_by_index(static_cast<std::size_t>(input.select_map_index));
+            if (res.is_err()) {
+                std::fprintf(stderr, "Map switch error: %s\n", res.error().message.c_str());
+            }
+        }
+
+        if (input.toggle_engine) {
+            pending_toggle_engine_ = true;
+        }
+        if (input.reset_requested) {
+            pending_reset_ = true;
+        }
+        if (input.fire_secondary) {
+            pending_fire_secondary_ = true;
+        }
     }
 
     const int steps = clock_.advance(dt_s);
@@ -205,15 +485,8 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
         pending_toggle_engine_ = false;
         pending_reset_ = false;
         pending_fire_secondary_ = false;
-        if (step_in.reset_requested) {
-            const float spawn_gy = current_map_.terrain.height_at(current_map_.spawn_pos.x,
-                                                                  current_map_.spawn_pos.y, true);
-            heli_.reset(current_map_.spawn_pos, current_map_.spawn_yaw_deg, spawn_gy);
-            chase_cam_.reset(heli_.state());
-            particles_.clear();
-            combat_.reset(current_spawns_, current_map_.terrain);
-            helipads_.reset(current_helipads_);
-            last_aim_dir_ = heli_.forward_xz();
+        if (ui_.screen == GameScreen::Playing && step_in.reset_requested) {
+            start_active_mission();
             step_in.reset_requested = false;
             continue;
         }
@@ -236,7 +509,10 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     snap.particles = &particles_;
     snap.combat = &combat_;
     snap.helipads = &helipads_;
+    snap.mission = &mission_;
+    snap.profile = &profile_;
     snap.map = &current_map_;
+    snap.ui = ui_;
     snap.aim_dir = last_aim_dir_;
     snap.fps = fps_smoothed_;
     snap.interpolation_alpha = alpha;

@@ -70,14 +70,31 @@ struct Platform::Impl {
                 input.quit_requested = true;
                 running = false;
             } else if (ev.type == SDL_KEYDOWN) {
-                if (ev.key.keysym.sym == SDLK_ESCAPE) {
+                if (ev.key.keysym.sym == SDLK_ESCAPE && ev.key.repeat == 0) {
                     input.pause_pressed = true;
                 } else if (ev.key.keysym.sym == SDLK_F3 && ev.key.repeat == 0) {
                     input.toggle_debug = true;
                 } else if (ev.key.keysym.sym == SDLK_i && ev.key.repeat == 0) {
                     input.toggle_engine = true;
-                } else if (ev.key.keysym.sym == SDLK_RETURN && ev.key.repeat == 0) {
+                } else if ((ev.key.keysym.sym == SDLK_RETURN ||
+                            ev.key.keysym.sym == SDLK_KP_ENTER) &&
+                           ev.key.repeat == 0) {
                     input.reset_requested = true;
+                    input.menu_confirm = true;
+                } else if (ev.key.keysym.sym == SDLK_SPACE && ev.key.repeat == 0) {
+                    input.menu_confirm = true;
+                } else if ((ev.key.keysym.sym == SDLK_UP || ev.key.keysym.sym == SDLK_w) &&
+                           ev.key.repeat == 0) {
+                    input.menu_up = true;
+                } else if ((ev.key.keysym.sym == SDLK_DOWN || ev.key.keysym.sym == SDLK_s) &&
+                           ev.key.repeat == 0) {
+                    input.menu_down = true;
+                } else if ((ev.key.keysym.sym == SDLK_LEFT || ev.key.keysym.sym == SDLK_a) &&
+                           ev.key.repeat == 0) {
+                    input.menu_left = true;
+                } else if ((ev.key.keysym.sym == SDLK_RIGHT || ev.key.keysym.sym == SDLK_d) &&
+                           ev.key.repeat == 0) {
+                    input.menu_right = true;
                 } else if (ev.key.keysym.sym == SDLK_r && ev.key.repeat == 0) {
                     input.fire_secondary = true;
                 } else if (ev.key.keysym.sym == SDLK_TAB && ev.key.repeat == 0) {
@@ -93,6 +110,9 @@ struct Platform::Impl {
                     g_active_platform->unlock_audio();
                 }
             } else if (ev.type == SDL_MOUSEBUTTONDOWN) {
+                if (ev.button.button == SDL_BUTTON_LEFT) {
+                    input.mouse_clicked = true;
+                }
                 if (g_active_platform != nullptr && !g_active_platform->is_audio_unlocked()) {
                     g_active_platform->unlock_audio();
                 }
@@ -150,6 +170,17 @@ struct Platform::Impl {
         int draw_w = 0;
         int draw_h = 0;
         SDL_GL_GetDrawableSize(window, &draw_w, &draw_h);
+
+        int win_w = 1;
+        int win_h = 1;
+        SDL_GetWindowSize(window, &win_w, &win_h);
+        int mx = 0;
+        int my = 0;
+        SDL_GetMouseState(&mx, &my);
+        if (win_w > 0 && win_h > 0 && draw_w > 0 && draw_h > 0) {
+            input.mouse_drawable_x = (mx * draw_w) / win_w;
+            input.mouse_drawable_y = (my * draw_h) / win_h;
+        }
 
         if (on_frame) {
             if (!on_frame(dt, input, draw_w, draw_h)) {
@@ -227,23 +258,17 @@ Result<void> Platform::init(const char* title, int width, int height) {
 
 #ifdef __EMSCRIPTEN__
     impl->save_path = "/save/profile.json";
-    EM_ASM({
-        try {
-            FS.mkdir('/save');
-        } catch (e) {
-        }
+    emscripten_run_script(R"js(
+        try { FS.mkdir('/save'); } catch (e) {}
         try {
             FS.mount(IDBFS, {}, '/save');
-            FS.syncfs(
-                true, function(err) {
-                    if (!err) {
-                        Module.ccall('h3d_on_idbfs_ready', null, [], []);
-                    }
-                });
-        } catch (e) {
-            console.warn('IDBFS mount fallback:', e);
-        }
-    });
+            FS.syncfs(true, function(err) {
+                if (!err && typeof Module !== 'undefined' && Module.ccall) {
+                    Module.ccall('h3d_on_idbfs_ready', null, [], []);
+                }
+            });
+        } catch (e) { console.warn('IDBFS mount fallback:', e); }
+    )js");
 #else
     if (char* pref = SDL_GetPrefPath("Helicopter3D", "Remaster")) {
         impl->save_path = (std::filesystem::path(pref) / "profile.json").string();
@@ -332,17 +357,13 @@ std::string Platform::save_file_path() const {
 
 void Platform::flush_save_storage() {
 #ifdef __EMSCRIPTEN__
-    EM_ASM({
+    emscripten_run_script(R"js(
         try {
-            FS.syncfs(
-                false, function(err) {
-                    if (err) {
-                        console.warn('IDBFS flush warning:', err);
-                    }
-                });
-        } catch (e) {
-        }
-    });
+            FS.syncfs(false, function(err) {
+                if (err) { console.warn('IDBFS flush warning:', err); }
+            });
+        } catch (e) {}
+    )js");
 #endif
 }
 
