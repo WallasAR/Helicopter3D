@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio/audio_system.hpp"
 #include "content/map_loader.hpp"
 #include "core/combat/combat.hpp"
 #include "core/flight/chase_camera.hpp"
@@ -21,7 +22,8 @@
 
 namespace h3d {
 
-/// Top-level application coordinator managing game flow, persistence, simulation, and rendering.
+/// Top-level application coordinator managing game flow, audio, persistence, simulation, and
+/// rendering.
 class App {
   public:
     Result<void> init();
@@ -30,6 +32,9 @@ class App {
 
   private:
     Result<void> load_map_by_index(std::size_t index);
+    void ensure_audio_initialized();
+    void apply_user_settings();
+    void adjust_setting(int row, int dir);
     void start_active_mission();
     void finish_mission_to_result();
     void save_profile_now();
@@ -40,6 +45,7 @@ class App {
     void step_simulation(const InputState& input);
 
     Platform platform_;
+    AudioSystem audio_;
     Renderer renderer_;
     FixedStepClock clock_;
     Prng rng_{1337ULL};

@@ -13,6 +13,42 @@
 
 namespace h3d {
 
+void App::ensure_audio_initialized() {
+    if (!audio_.is_initialized() && platform_.audio_engine() != nullptr) {
+        auto res =
+            audio_.init(platform_.audio_engine(), asset_path("audio/sfx/sfx.json"), assets_root());
+        if (res.is_err()) {
+            std::fprintf(stderr, "Audio init warning: %s\n", res.error().message.c_str());
+            return;
+        }
+        apply_user_settings();
+        audio_.set_paused_mix(ui_.screen != GameScreen::Playing);
+    }
+}
+
+void App::apply_user_settings() {
+    audio_.set_volumes(profile_.settings.sfx_volume, profile_.settings.music_volume);
+    platform_.set_render_scale_cap(profile_.settings.render_scale);
+    platform_.set_touch_mode(profile_.settings.touch_mode);
+}
+
+void App::adjust_setting(int row, int dir) {
+    if (row == 0) {
+        profile_.settings.sfx_volume =
+            std::clamp(profile_.settings.sfx_volume + static_cast<float>(dir) * 0.1f, 0.0f, 1.0f);
+    } else if (row == 1) {
+        profile_.settings.music_volume =
+            std::clamp(profile_.settings.music_volume + static_cast<float>(dir) * 0.1f, 0.0f, 1.0f);
+    } else if (row == 2) {
+        profile_.settings.render_scale = (profile_.settings.render_scale + dir + 5) % 5;
+    } else if (row == 3) {
+        profile_.settings.touch_mode = (profile_.settings.touch_mode + dir + 3) % 3;
+    }
+    apply_user_settings();
+    save_profile_now();
+    audio_.play_sfx("ui_move");
+}
+
 Result<void> App::load_map_by_index(std::size_t index) {
     if (available_maps_.empty()) {
         return Result<void>::err("No maps found under assets/maps/");
@@ -89,6 +125,7 @@ void App::start_active_mission() {
     pending_toggle_engine_ = false;
     pending_reset_ = false;
     pending_fire_secondary_ = false;
+    audio_.stop_gameplay_loops();
 }
 
 void App::save_profile_now() {
@@ -111,6 +148,11 @@ void App::finish_mission_to_result() {
         ui_.unlocked_skin_index = reward.new_skin_unlocked ? reward.unlocked_skin_index : -1;
         result_recorded_ = true;
         save_profile_now();
+
+        audio_.stop_gameplay_loops();
+        audio_.set_paused_mix(true);
+        audio_.play_sfx(mission_.outcome() == MissionOutcome::Victory ? "mission_complete"
+                                                                      : "mission_failed");
     }
     ui_.result_cursor = 0;
     ui_.screen = GameScreen::Result;
@@ -123,14 +165,15 @@ void App::cycle_unlocked_skin(int delta) {
         if (profile_.select_skin(idx)) {
             (void)renderer_.set_heli_skin(PlayerProfile::skin_id(profile_.selected_skin));
             save_profile_now();
+            audio_.play_sfx("ui_move");
             return;
         }
     }
 }
 
 bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
-    const ViewportRect vp =
-        compute_integer_viewport(draw_w, draw_h, kInternalWidth, kInternalHeight);
+    const ViewportRect vp = compute_integer_viewport(
+        draw_w, draw_h, kInternalWidth, kInternalHeight, profile_.settings.render_scale);
     if (vp.width > 0 && vp.height > 0) {
         const float lx =
             static_cast<float>(input.mouse_drawable_x - vp.x) / static_cast<float>(vp.width);
@@ -150,14 +193,16 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
 #endif
         }
         if (input.menu_up) {
-            ui_.menu_cursor = (ui_.menu_cursor + 2) % 3;
+            ui_.menu_cursor = (ui_.menu_cursor + 3) % 4;
+            audio_.play_sfx("ui_move");
         } else if (input.menu_down) {
-            ui_.menu_cursor = (ui_.menu_cursor + 1) % 3;
+            ui_.menu_cursor = (ui_.menu_cursor + 1) % 4;
+            audio_.play_sfx("ui_move");
         }
 
         int activate = input.menu_confirm ? ui_.menu_cursor : -1;
         if (input.mouse_clicked && ui_.ui_mouse_active) {
-            for (int i = 0; i < 3; ++i) {
+            for (int i = 0; i < 4; ++i) {
                 if (MenuRenderer::main_menu_button(i).contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
                     ui_.menu_cursor = i;
                     activate = i;
@@ -166,14 +211,21 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
             }
         }
         if (activate == 0 || activate == 1) {
+            audio_.play_sfx("ui_confirm");
             ui_.screen = GameScreen::MapSelect;
         } else if (activate == 2) {
+            audio_.play_sfx("ui_confirm");
+            ui_.settings_return_screen = GameScreen::Menu;
+            ui_.settings_cursor = 0;
+            ui_.screen = GameScreen::Settings;
+        } else if (activate == 3) {
 #ifndef __EMSCRIPTEN__
             return false;
 #endif
         }
     } else if (ui_.screen == GameScreen::MapSelect) {
         if (input.pause_pressed) {
+            audio_.play_sfx("ui_back");
             ui_.screen = GameScreen::Menu;
             return true;
         }
@@ -181,14 +233,18 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
         const int map_count = static_cast<int>(available_maps_.size());
         if (input.next_map && map_count > 0) {
             (void)load_map_by_index((current_map_index_ + 1) % available_maps_.size());
+            audio_.play_sfx("ui_move");
         } else if (input.select_map_index >= 0 && input.select_map_index < map_count) {
             (void)load_map_by_index(static_cast<std::size_t>(input.select_map_index));
+            audio_.play_sfx("ui_move");
         }
 
         if (input.menu_up) {
             ui_.workshop_cursor = (ui_.workshop_cursor + 4) % 5;
+            audio_.play_sfx("ui_move");
         } else if (input.menu_down) {
             ui_.workshop_cursor = (ui_.workshop_cursor + 1) % 5;
+            audio_.play_sfx("ui_move");
         } else if (input.menu_left) {
             cycle_unlocked_skin(-1);
         } else if (input.menu_right) {
@@ -199,6 +255,7 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
             for (int i = 0; i < std::min(3, map_count); ++i) {
                 if (MenuRenderer::map_card_rect(i).contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
                     (void)load_map_by_index(static_cast<std::size_t>(i));
+                    audio_.play_sfx("ui_move");
                 }
             }
             for (int i = 0; i < 4; ++i) {
@@ -206,6 +263,9 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
                     ui_.workshop_cursor = i;
                     if (profile_.buy_upgrade(static_cast<UpgradeKind>(i))) {
                         save_profile_now();
+                        audio_.play_sfx("ui_confirm");
+                    } else {
+                        audio_.play_sfx("ui_error");
                     }
                 }
             }
@@ -214,25 +274,30 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
             } else if (MenuRenderer::skin_next_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
                 cycle_unlocked_skin(1);
             } else if (MenuRenderer::footer_back_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                audio_.play_sfx("ui_back");
                 ui_.screen = GameScreen::Menu;
                 return true;
             } else if (MenuRenderer::footer_go_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                audio_.play_sfx("ui_confirm");
                 ui_.screen = GameScreen::Briefing;
                 return true;
             }
         }
 
         if (input.menu_confirm) {
+            audio_.play_sfx("ui_confirm");
             ui_.screen = GameScreen::Briefing;
         }
     } else if (ui_.screen == GameScreen::Briefing) {
         if (input.pause_pressed) {
+            audio_.play_sfx("ui_back");
             ui_.screen = GameScreen::MapSelect;
             return true;
         }
         bool launch = input.menu_confirm;
         if (input.mouse_clicked && ui_.ui_mouse_active) {
             if (MenuRenderer::briefing_back_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                audio_.play_sfx("ui_back");
                 ui_.screen = GameScreen::MapSelect;
                 return true;
             }
@@ -241,18 +306,109 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
             }
         }
         if (launch) {
+            audio_.play_sfx("ui_start");
             start_active_mission();
+            audio_.set_paused_mix(false);
             ui_.screen = GameScreen::Playing;
+        }
+    } else if (ui_.screen == GameScreen::Paused) {
+        if (input.pause_pressed) {
+            audio_.play_sfx("ui_confirm");
+            audio_.set_paused_mix(false);
+            ui_.screen = GameScreen::Playing;
+            return true;
+        }
+        if (input.menu_up) {
+            ui_.pause_cursor = (ui_.pause_cursor + 3) % 4;
+            audio_.play_sfx("ui_move");
+        } else if (input.menu_down) {
+            ui_.pause_cursor = (ui_.pause_cursor + 1) % 4;
+            audio_.play_sfx("ui_move");
+        }
+
+        int activate = input.menu_confirm ? ui_.pause_cursor : -1;
+        if (input.mouse_clicked && ui_.ui_mouse_active) {
+            for (int i = 0; i < 4; ++i) {
+                if (MenuRenderer::pause_button_rect(i).contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                    ui_.pause_cursor = i;
+                    activate = i;
+                    break;
+                }
+            }
+        }
+
+        if (activate == 0) {
+            audio_.play_sfx("ui_confirm");
+            audio_.set_paused_mix(false);
+            ui_.screen = GameScreen::Playing;
+        } else if (activate == 1) {
+            audio_.play_sfx("ui_confirm");
+            ui_.settings_return_screen = GameScreen::Paused;
+            ui_.settings_cursor = 0;
+            ui_.screen = GameScreen::Settings;
+        } else if (activate == 2) {
+            audio_.play_sfx("ui_start");
+            start_active_mission();
+            audio_.set_paused_mix(false);
+            ui_.screen = GameScreen::Playing;
+        } else if (activate == 3) {
+            audio_.play_sfx("ui_back");
+            ui_.screen = GameScreen::MapSelect;
+        }
+    } else if (ui_.screen == GameScreen::Settings) {
+        if (input.pause_pressed) {
+            audio_.play_sfx("ui_back");
+            ui_.screen = ui_.settings_return_screen;
+            return true;
+        }
+        if (input.menu_up) {
+            ui_.settings_cursor = (ui_.settings_cursor + 4) % 5;
+            audio_.play_sfx("ui_move");
+        } else if (input.menu_down) {
+            ui_.settings_cursor = (ui_.settings_cursor + 1) % 5;
+            audio_.play_sfx("ui_move");
+        } else if (input.menu_left && ui_.settings_cursor < 4) {
+            adjust_setting(ui_.settings_cursor, -1);
+        } else if (input.menu_right && ui_.settings_cursor < 4) {
+            adjust_setting(ui_.settings_cursor, 1);
+        }
+
+        if (input.mouse_clicked && ui_.ui_mouse_active) {
+            for (int i = 0; i < 4; ++i) {
+                const UiRect r = MenuRenderer::settings_row_rect(i);
+                if (r.contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                    ui_.settings_cursor = i;
+                    const int dir = (ui_.ui_mouse_x < r.x + r.w * 0.5f) ? -1 : 1;
+                    adjust_setting(i, dir);
+                }
+            }
+            if (MenuRenderer::settings_back_rect().contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
+                audio_.play_sfx("ui_back");
+                ui_.screen = ui_.settings_return_screen;
+                return true;
+            }
+        }
+
+        if (input.menu_confirm) {
+            if (ui_.settings_cursor < 4) {
+                adjust_setting(ui_.settings_cursor, 1);
+            } else {
+                audio_.play_sfx("ui_back");
+                ui_.screen = ui_.settings_return_screen;
+            }
         }
     } else if (ui_.screen == GameScreen::Result) {
         if (input.pause_pressed) {
+            audio_.play_sfx("ui_back");
             ui_.screen = GameScreen::MapSelect;
             return true;
         }
         if (input.menu_left) {
             ui_.result_cursor = (ui_.result_cursor + 2) % 3;
+            audio_.play_sfx("ui_move");
         } else if (input.menu_right) {
             ui_.result_cursor = (ui_.result_cursor + 1) % 3;
+            audio_.play_sfx("ui_move");
         }
         int activate = input.menu_confirm ? ui_.result_cursor : -1;
         if (input.mouse_clicked && ui_.ui_mouse_active) {
@@ -265,11 +421,15 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
             }
         }
         if (activate == 0) {
+            audio_.play_sfx("ui_start");
             start_active_mission();
+            audio_.set_paused_mix(false);
             ui_.screen = GameScreen::Playing;
         } else if (activate == 1) {
+            audio_.play_sfx("ui_confirm");
             ui_.screen = GameScreen::MapSelect;
         } else if (activate == 2) {
+            audio_.play_sfx("ui_back");
             ui_.screen = GameScreen::Menu;
         }
     }
@@ -303,6 +463,7 @@ Result<void> App::init() {
     } else {
         std::fprintf(stderr, "Profile load warning: %s\n", prof_res.error().message.c_str());
     }
+    apply_user_settings();
 
     available_maps_ = discover_maps(assets_root());
     if (available_maps_.empty()) {
@@ -310,7 +471,6 @@ Result<void> App::init() {
         return Result<void>::err("No valid map folders discovered in " + assets_root() + "/maps");
     }
 
-    // Populate map catalog ordered with teste_01 first if present
     std::sort(available_maps_.begin(), available_maps_.end(),
               [](const std::string& a, const std::string& b) {
                   if (a == "teste_01") {
@@ -353,6 +513,8 @@ Result<void> App::init() {
         return map_res;
     }
 
+    ensure_audio_initialized();
+
     clock_.reset();
     fps_smoothed_ = 60.0f;
     show_debug_overlay_ = true;
@@ -362,8 +524,11 @@ Result<void> App::init() {
 void App::step_simulation(const InputState& input) {
     const float dt = clock_.step_dt();
 
+    if (ui_.screen == GameScreen::Paused || ui_.screen == GameScreen::Settings) {
+        return;
+    }
+
     if (ui_.screen != GameScreen::Playing) {
-        // Gentle orbital preview behind menu/map/briefing overlays
         chase_cam_.step(dt, heli_.state(), 0.22f, 0.0f, 0.0f);
         particles_.step(dt);
         return;
@@ -403,7 +568,18 @@ void App::step_simulation(const InputState& input) {
         chase_cam_.add_shake(0.35f);
     }
 
-    (void)mission_.step(dt, heli_.state(), combat_, combat_ev, pad_ev);
+    const auto mission_ev = mission_.step(dt, heli_.state(), combat_, combat_ev, pad_ev);
+    if (mission_ev.checkpoint_passed_now) {
+        audio_.play_sfx("checkpoint");
+    }
+    if (mission_ev.survivor_rescued_now) {
+        audio_.play_sfx("rescue_pickup");
+    }
+    if (mission_ev.objective_completed_now) {
+        audio_.play_sfx("objective_complete");
+    }
+
+    audio_.update_gameplay(heli_.state(), combat_, combat_ev, pad_ev, mission_, true, rng_);
 
     if (mission_.outcome() != MissionOutcome::Active) {
         result_delay_s_ += dt;
@@ -426,10 +602,13 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
         return false;
     }
 
+    ensure_audio_initialized();
+
     if (platform_.poll_save_synced()) {
         auto synced = load_profile_file(platform_.save_file_path());
         if (synced.is_ok()) {
             profile_ = synced.value();
+            apply_user_settings();
             (void)renderer_.set_heli_skin(PlayerProfile::skin_id(profile_.selected_skin));
         }
     }
@@ -449,30 +628,34 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
         }
     } else {
         if (input.pause_pressed) {
-            ui_.screen = GameScreen::MapSelect;
-        }
-        // Quick map switch in active flight remains supported
-        if (input.next_map && !available_maps_.empty()) {
-            auto res = load_map_by_index((current_map_index_ + 1) % available_maps_.size());
-            if (res.is_err()) {
-                std::fprintf(stderr, "Map switch error: %s\n", res.error().message.c_str());
+            ui_.pause_cursor = 0;
+            ui_.screen = GameScreen::Paused;
+            audio_.stop_gameplay_loops();
+            audio_.set_paused_mix(true);
+            audio_.play_sfx("ui_back");
+        } else {
+            if (input.next_map && !available_maps_.empty()) {
+                auto res = load_map_by_index((current_map_index_ + 1) % available_maps_.size());
+                if (res.is_err()) {
+                    std::fprintf(stderr, "Map switch error: %s\n", res.error().message.c_str());
+                }
+            } else if (input.select_map_index >= 0 &&
+                       static_cast<std::size_t>(input.select_map_index) < available_maps_.size()) {
+                auto res = load_map_by_index(static_cast<std::size_t>(input.select_map_index));
+                if (res.is_err()) {
+                    std::fprintf(stderr, "Map switch error: %s\n", res.error().message.c_str());
+                }
             }
-        } else if (input.select_map_index >= 0 &&
-                   static_cast<std::size_t>(input.select_map_index) < available_maps_.size()) {
-            auto res = load_map_by_index(static_cast<std::size_t>(input.select_map_index));
-            if (res.is_err()) {
-                std::fprintf(stderr, "Map switch error: %s\n", res.error().message.c_str());
-            }
-        }
 
-        if (input.toggle_engine) {
-            pending_toggle_engine_ = true;
-        }
-        if (input.reset_requested) {
-            pending_reset_ = true;
-        }
-        if (input.fire_secondary) {
-            pending_fire_secondary_ = true;
+            if (input.toggle_engine) {
+                pending_toggle_engine_ = true;
+            }
+            if (input.reset_requested) {
+                pending_reset_ = true;
+            }
+            if (input.fire_secondary) {
+                pending_fire_secondary_ = true;
+            }
         }
     }
 
@@ -516,7 +699,18 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     snap.aim_dir = last_aim_dir_;
     snap.fps = fps_smoothed_;
     snap.interpolation_alpha = alpha;
+    snap.max_render_scale = profile_.settings.render_scale;
     snap.show_debug_overlay = show_debug_overlay_;
+    snap.show_touch_controls =
+        (ui_.screen == GameScreen::Playing) && platform_.should_show_touch_controls();
+
+    const TouchVisualState tvis = platform_.touch_controls().visual_state(snap.show_touch_controls);
+    snap.touch_left_knob = tvis.left_knob;
+    snap.touch_right_knob = tvis.right_knob;
+    snap.touch_fire_pressed = tvis.btn_fire.pressed;
+    snap.touch_missile_pressed = tvis.btn_missile.pressed;
+    snap.touch_engine_pressed = tvis.btn_engine.pressed;
+    snap.touch_pause_pressed = tvis.btn_pause.pressed;
 
     renderer_.render(snap, draw_w, draw_h);
     return true;
@@ -530,6 +724,7 @@ int App::run() {
 }
 
 void App::shutdown() {
+    audio_.shutdown();
     renderer_.shutdown();
     platform_.shutdown();
 }
