@@ -34,7 +34,14 @@ struct MissionRewardSummary {
     int unlocked_skin_index = -1;
 };
 
-/// Persistent player progression: credits, 4 upgrades, unlockable skins, and per-map records.
+struct UserSettings {
+    float sfx_volume = 0.80f;
+    float music_volume = 0.45f;
+    int render_scale = 0; // 0 = auto max integer, 1..4 = fixed integer scale cap
+    int touch_mode = 0;   // 0 = auto on touch, 1 = always on, 2 = always off
+};
+
+/// Persistent player progression: credits, 4 upgrades, unlockable skins, settings, and records.
 struct PlayerProfile {
     static constexpr int kMaxUpgradeLevel = 3;
     static constexpr int kUpgradeCount = 4;
@@ -45,6 +52,7 @@ struct PlayerProfile {
     int lifetime_score = 0;
     int total_rescues = 0;
     int selected_skin = 0;
+    UserSettings settings{};
 
     // Indexed by UpgradeKind: Rotor, Armor, Fuel, Ammo
     std::array<int, kUpgradeCount> upgrades{{0, 0, 0, 0}};

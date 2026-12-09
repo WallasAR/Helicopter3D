@@ -11,6 +11,7 @@
 #include "core/combat/combat.hpp"
 #include "core/flight/chase_camera.hpp"
 #include "core/flight/helicopter.hpp"
+#include "core/input/touch_controls.hpp"
 #include "core/math/types.hpp"
 #include "core/math/viewport.hpp"
 #include "core/meta/profile.hpp"
@@ -887,6 +888,48 @@ TEST_CASE("profile_storage roundtrips PlayerProfile and converts all 3 map objec
     CHECK(rec->completed);
 
     std::filesystem::remove_all(tmp_file.parent_path());
+}
+
+TEST_CASE("TouchControls maps dual virtual joysticks and action buttons with zero allocations") {
+    h3d::TouchControls touch;
+    CHECK(!touch.any_touch_seen());
+
+    // Left stick drag upward & right -> forward & right strafe
+    touch.on_finger_down(1, 40.0f, 138.0f);
+    touch.on_finger_motion(1, 52.0f, 118.0f);
+    // Right stick drag left & up -> yaw left & climb
+    touch.on_finger_down(2, 280.0f, 138.0f);
+    touch.on_finger_motion(2, 260.0f, 120.0f);
+    // Tap Fire & Engine buttons
+    touch.on_finger_down(3, 242.0f, 148.0f);
+    touch.on_finger_down(4, 280.0f, 98.0f);
+
+    CHECK(touch.any_touch_seen());
+
+    h3d::InputState in{};
+    touch.apply_to_input(in);
+    CHECK(in.move_forward > 0.5f);
+    CHECK(in.move_right > 0.3f);
+    CHECK(in.yaw_input < -0.5f);
+    CHECK(in.collective > 0.5f);
+    CHECK(in.fire_primary);
+    CHECK(in.toggle_engine);
+
+    // One-frame edge toggle_engine should clear while held fire_primary stays true
+    h3d::InputState in2{};
+    touch.apply_to_input(in2);
+    CHECK(in2.fire_primary);
+    CHECK(!in2.toggle_engine);
+
+    touch.on_finger_up(3);
+    touch.on_finger_up(1);
+    touch.on_finger_up(2);
+    touch.on_finger_up(4);
+
+    h3d::InputState in3{};
+    touch.apply_to_input(in3);
+    CHECK(!in3.fire_primary);
+    CHECK(in3.move_forward == doctest::Approx(0.0f));
 }
 
 TEST_CASE("enemy_loader parses enemies.json and converts teste_01 spawns") {

@@ -77,6 +77,12 @@ std::string serialize_profile_json(const PlayerProfile& profile) {
     root["lifetime_score"] = profile.lifetime_score;
     root["total_rescues"] = profile.total_rescues;
     root["selected_skin"] = profile.selected_skin;
+    root["settings"] = {
+        {"sfx_volume", profile.settings.sfx_volume},
+        {"music_volume", profile.settings.music_volume},
+        {"render_scale", profile.settings.render_scale},
+        {"touch_mode", profile.settings.touch_mode},
+    };
     root["upgrades"] = {
         {"rotor", profile.upgrade_level(UpgradeKind::Rotor)},
         {"armor", profile.upgrade_level(UpgradeKind::Armor)},
@@ -119,6 +125,14 @@ Result<PlayerProfile> deserialize_profile_json(const std::string& json_text) {
     p.lifetime_score = std::max(0, root.value("lifetime_score", 0));
     p.total_rescues = std::max(0, root.value("total_rescues", 0));
     p.selected_skin = std::clamp(root.value("selected_skin", 0), 0, PlayerProfile::kSkinCount - 1);
+
+    if (root.contains("settings") && root["settings"].is_object()) {
+        const auto& st = root["settings"];
+        p.settings.sfx_volume = std::clamp(st.value("sfx_volume", 0.80f), 0.0f, 1.0f);
+        p.settings.music_volume = std::clamp(st.value("music_volume", 0.45f), 0.0f, 1.0f);
+        p.settings.render_scale = std::clamp(st.value("render_scale", 0), 0, 4);
+        p.settings.touch_mode = std::clamp(st.value("touch_mode", 0), 0, 2);
+    }
 
     if (root.contains("upgrades") && root["upgrades"].is_object()) {
         const auto& u = root["upgrades"];

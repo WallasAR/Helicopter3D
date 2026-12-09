@@ -24,15 +24,20 @@ enum class GameScreen : std::uint8_t {
     MapSelect,
     Briefing,
     Playing,
+    Paused,
+    Settings,
     Result,
 };
 
 struct MenuUiSnapshot {
     GameScreen screen = GameScreen::Menu;
+    GameScreen settings_return_screen = GameScreen::Menu;
     int menu_cursor = 0;
     int selected_map_index = 0;
     int map_count = 0;
     int workshop_cursor = 0; // 0..3 upgrades, 4 = skin cycle
+    int pause_cursor = 0;    // 0 = resume, 1 = settings, 2 = restart, 3 = exit to maps
+    int settings_cursor = 0; // 0 = sfx, 1 = music, 2 = scale, 3 = touch, 4 = back
     int result_cursor = 0;
     int last_credits_earned = 0;
     int unlocked_skin_index = -1;
@@ -86,7 +91,15 @@ struct FrameSnapshot {
     glm::vec3 aim_dir{0.0f, 0.0f, -1.0f};
     float fps = 60.0f;
     float interpolation_alpha = 0.0f;
+    int max_render_scale = 0;
     bool show_debug_overlay = true;
+    bool show_touch_controls = false;
+    glm::vec2 touch_left_knob{0.0f};
+    glm::vec2 touch_right_knob{0.0f};
+    bool touch_fire_pressed = false;
+    bool touch_missile_pressed = false;
+    bool touch_engine_pressed = false;
+    bool touch_pause_pressed = false;
 };
 
 } // namespace h3d

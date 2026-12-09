@@ -15,15 +15,18 @@ struct ViewportRect {
 /// Computes a centered integer-scaled viewport inside (window_w, window_h) for (target_w,
 /// target_h). Falls back to aspect-preserving fit when the window is smaller than the target
 /// resolution.
-inline ViewportRect compute_integer_viewport(int window_w, int window_h, int target_w,
-                                             int target_h) {
+inline ViewportRect compute_integer_viewport(int window_w, int window_h, int target_w, int target_h,
+                                             int max_scale = 0) {
     if (window_w <= 0 || window_h <= 0 || target_w <= 0 || target_h <= 0) {
         return ViewportRect{};
     }
 
     const int scale_x = window_w / target_w;
     const int scale_y = window_h / target_h;
-    const int int_scale = std::min(scale_x, scale_y);
+    int int_scale = std::min(scale_x, scale_y);
+    if (max_scale > 0) {
+        int_scale = std::min(int_scale, max_scale);
+    }
 
     if (int_scale >= 1) {
         const int w = target_w * int_scale;

@@ -1,10 +1,13 @@
 #pragma once
 
+#include "core/input/touch_controls.hpp"
 #include "core/math/types.hpp"
 #include "core/result.hpp"
 
 #include <functional>
 #include <string>
+
+struct ma_engine;
 
 namespace h3d {
 
@@ -33,6 +36,12 @@ class Platform {
     void flush_save_storage();
     bool poll_save_synced();
     void mark_idbfs_synced();
+
+    void set_render_scale_cap(int max_scale);
+    void set_touch_mode(int touch_mode);
+    const TouchControls& touch_controls() const;
+    bool should_show_touch_controls() const;
+    ma_engine* audio_engine() const;
 
     /// Enters the main loop (blocking on native, rAF callback on Emscripten).
     void run(FrameCallback on_frame);

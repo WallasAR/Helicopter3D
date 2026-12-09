@@ -1,6 +1,7 @@
 #include "platform/platform.hpp"
 
 #include "content/asset_path.hpp"
+#include "core/math/viewport.hpp"
 
 #include <SDL.h>
 #include <miniaudio.h>
@@ -40,6 +41,7 @@ namespace h3d {
 struct Platform::Impl {
     SDL_Window* window = nullptr;
     SDL_GLContext gl_context = nullptr;
+    SDL_GameController* controller = nullptr;
     ma_engine audio_engine{};
     bool audio_initialized = false;
     bool running = true;
@@ -47,7 +49,43 @@ struct Platform::Impl {
     double inv_freq = 0.0;
     std::string save_path;
     bool idbfs_synced_pending = false;
+    int render_scale_cap = 0;
+    int touch_mode = 0; // 0 = auto, 1 = always on, 2 = always off
+    TouchControls touch_controls;
     FrameCallback on_frame;
+
+    void open_first_controller() {
+        if (controller != nullptr) {
+            return;
+        }
+        const int num = SDL_NumJoysticks();
+        for (int i = 0; i < num; ++i) {
+            if (SDL_IsGameController(i) == SDL_TRUE) {
+                controller = SDL_GameControllerOpen(i);
+                if (controller != nullptr) {
+                    break;
+                }
+            }
+        }
+    }
+
+    static float normalize_axis(Sint16 raw) {
+        const float v = static_cast<float>(raw) / 32767.0f;
+        if (std::abs(v) < 0.18f) {
+            return 0.0f;
+        }
+        return std::clamp((v - (v > 0.0f ? 0.18f : -0.18f)) / (1.0f - 0.18f), -1.0f, 1.0f);
+    }
+
+    bool should_show_touch() const {
+        if (touch_mode == 1) {
+            return true;
+        }
+        if (touch_mode == 2) {
+            return false;
+        }
+        return touch_controls.any_touch_seen();
+    }
 
 #ifdef __EMSCRIPTEN__
     static void emscripten_frame_trampoline(void* userdata) {
@@ -63,12 +101,84 @@ struct Platform::Impl {
         const float dt = static_cast<float>(static_cast<double>(now - last_counter) * inv_freq);
         last_counter = now;
 
+        int draw_w = 0;
+        int draw_h = 0;
+        SDL_GL_GetDrawableSize(window, &draw_w, &draw_h);
+        const ViewportRect vp = compute_integer_viewport(draw_w, draw_h, kInternalWidth,
+                                                         kInternalHeight, render_scale_cap);
+
+        auto to_ui_coords = [&](float norm_x, float norm_y, float& out_ui_x, float& out_ui_y) {
+            const float dx = norm_x * static_cast<float>(draw_w);
+            const float dy = norm_y * static_cast<float>(draw_h);
+            if (vp.width > 0 && vp.height > 0) {
+                out_ui_x = ((dx - static_cast<float>(vp.x)) / static_cast<float>(vp.width)) *
+                           static_cast<float>(kInternalWidth);
+                out_ui_y = ((dy - static_cast<float>(vp.y)) / static_cast<float>(vp.height)) *
+                           static_cast<float>(kInternalHeight);
+            } else {
+                out_ui_x = norm_x * static_cast<float>(kInternalWidth);
+                out_ui_y = norm_y * static_cast<float>(kInternalHeight);
+            }
+        };
+
         InputState input{};
         SDL_Event ev;
         while (SDL_PollEvent(&ev) != 0) {
             if (ev.type == SDL_QUIT) {
                 input.quit_requested = true;
                 running = false;
+            } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {
+                open_first_controller();
+            } else if (ev.type == SDL_CONTROLLERDEVICEREMOVED) {
+                if (controller != nullptr && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(
+                                                 controller)) == ev.cdevice.which) {
+                    SDL_GameControllerClose(controller);
+                    controller = nullptr;
+                    open_first_controller();
+                }
+            } else if (ev.type == SDL_CONTROLLERBUTTONDOWN) {
+                if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_Y) {
+                    input.toggle_engine = true;
+                } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) {
+                    input.fire_secondary = true;
+                } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_START) {
+                    input.pause_pressed = true;
+                } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_A) {
+                    input.menu_confirm = true;
+                } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_B) {
+                    input.pause_pressed = true;
+                } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_UP) {
+                    input.menu_up = true;
+                } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_DOWN) {
+                    input.menu_down = true;
+                } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_LEFT) {
+                    input.menu_left = true;
+                } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
+                    input.menu_right = true;
+                }
+                if (g_active_platform != nullptr && !g_active_platform->is_audio_unlocked()) {
+                    g_active_platform->unlock_audio();
+                }
+            } else if (ev.type == SDL_FINGERDOWN) {
+                float uix = 0.0f;
+                float uiy = 0.0f;
+                to_ui_coords(ev.tfinger.x, ev.tfinger.y, uix, uiy);
+                touch_controls.on_finger_down(ev.tfinger.fingerId, uix, uiy);
+                input.mouse_clicked = true;
+                input.mouse_drawable_x =
+                    static_cast<int>(ev.tfinger.x * static_cast<float>(draw_w));
+                input.mouse_drawable_y =
+                    static_cast<int>(ev.tfinger.y * static_cast<float>(draw_h));
+                if (g_active_platform != nullptr && !g_active_platform->is_audio_unlocked()) {
+                    g_active_platform->unlock_audio();
+                }
+            } else if (ev.type == SDL_FINGERMOTION) {
+                float uix = 0.0f;
+                float uiy = 0.0f;
+                to_ui_coords(ev.tfinger.x, ev.tfinger.y, uix, uiy);
+                touch_controls.on_finger_motion(ev.tfinger.fingerId, uix, uiy);
+            } else if (ev.type == SDL_FINGERUP) {
+                touch_controls.on_finger_up(ev.tfinger.fingerId);
             } else if (ev.type == SDL_KEYDOWN) {
                 if (ev.key.keysym.sym == SDLK_ESCAPE && ev.key.repeat == 0) {
                     input.pause_pressed = true;
@@ -167,19 +277,54 @@ struct Platform::Impl {
             input.fire_primary = true;
         }
 
-        int draw_w = 0;
-        int draw_h = 0;
-        SDL_GL_GetDrawableSize(window, &draw_w, &draw_h);
+        if (controller != nullptr) {
+            const float lx =
+                normalize_axis(SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX));
+            const float ly =
+                normalize_axis(SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY));
+            const float rx =
+                normalize_axis(SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX));
+            const float ry =
+                normalize_axis(SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTY));
+            const float lt = static_cast<float>(SDL_GameControllerGetAxis(
+                                 controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT)) /
+                             32767.0f;
+            const float rt = static_cast<float>(SDL_GameControllerGetAxis(
+                                 controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) /
+                             32767.0f;
 
-        int win_w = 1;
-        int win_h = 1;
-        SDL_GetWindowSize(window, &win_w, &win_h);
-        int mx = 0;
-        int my = 0;
-        SDL_GetMouseState(&mx, &my);
-        if (win_w > 0 && win_h > 0 && draw_w > 0 && draw_h > 0) {
-            input.mouse_drawable_x = (mx * draw_w) / win_w;
-            input.mouse_drawable_y = (my * draw_h) / win_h;
+            input.move_right = std::clamp(input.move_right + lx, -1.0f, 1.0f);
+            input.move_forward = std::clamp(input.move_forward - ly, -1.0f, 1.0f);
+            input.yaw_input = std::clamp(input.yaw_input + rx, -1.0f, 1.0f);
+
+            float pad_coll = -ry;
+            if (SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_A) != 0) {
+                pad_coll += 1.0f;
+            }
+            if (lt > 0.25f) {
+                pad_coll -= lt;
+            }
+            input.collective = std::clamp(input.collective + pad_coll, -1.0f, 1.0f);
+            if (rt > 0.35f) {
+                input.fire_primary = true;
+            }
+        }
+
+        if (should_show_touch()) {
+            touch_controls.apply_to_input(input);
+        }
+
+        if (!input.mouse_clicked) {
+            int win_w = 1;
+            int win_h = 1;
+            SDL_GetWindowSize(window, &win_w, &win_h);
+            int mx = 0;
+            int my = 0;
+            SDL_GetMouseState(&mx, &my);
+            if (win_w > 0 && win_h > 0 && draw_w > 0 && draw_h > 0) {
+                input.mouse_drawable_x = (mx * draw_w) / win_w;
+                input.mouse_drawable_y = (my * draw_h) / win_h;
+            }
         }
 
         if (on_frame) {
@@ -278,6 +423,8 @@ Result<void> Platform::init(const char* title, int width, int height) {
     }
 #endif
 
+    impl->open_first_controller();
+
     impl_ = impl.release();
     g_active_platform = this;
 
@@ -295,6 +442,10 @@ void Platform::shutdown() {
     }
     if (g_active_platform == this) {
         g_active_platform = nullptr;
+    }
+    if (impl_->controller != nullptr) {
+        SDL_GameControllerClose(impl_->controller);
+        impl_->controller = nullptr;
     }
     if (impl_->audio_initialized) {
         ma_engine_uninit(&impl_->audio_engine);
@@ -379,6 +530,31 @@ void Platform::mark_idbfs_synced() {
     if (impl_ != nullptr) {
         impl_->idbfs_synced_pending = true;
     }
+}
+
+void Platform::set_render_scale_cap(int max_scale) {
+    if (impl_ != nullptr) {
+        impl_->render_scale_cap = max_scale;
+    }
+}
+
+void Platform::set_touch_mode(int touch_mode) {
+    if (impl_ != nullptr) {
+        impl_->touch_mode = touch_mode;
+    }
+}
+
+const TouchControls& Platform::touch_controls() const {
+    static const TouchControls kEmpty{};
+    return (impl_ != nullptr) ? impl_->touch_controls : kEmpty;
+}
+
+bool Platform::should_show_touch_controls() const {
+    return (impl_ != nullptr) ? impl_->should_show_touch() : false;
+}
+
+ma_engine* Platform::audio_engine() const {
+    return (impl_ != nullptr && impl_->audio_initialized) ? &impl_->audio_engine : nullptr;
 }
 
 } // namespace h3d
