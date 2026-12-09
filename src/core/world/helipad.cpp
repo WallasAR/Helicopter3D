@@ -76,7 +76,13 @@ HelipadStepEvents HelipadSystem::step(float dt, HelicopterState& heli, const Fli
     }
 
     const HelipadZone& pad = pads_[static_cast<std::size_t>(pad_idx)];
-    const bool need_fuel = pad.refuel && (heli.fuel < tuning.fuel_capacity - 0.01f);
+    if (!servicing_ && pad.refuel && heli.fuel >= tuning.fuel_capacity - 1.5f) {
+        // Keep tank topped up cleanly while idling/spooling on the pad without re-triggering
+        // a 3s service banner for sub-second idle fuel ticks.
+        heli.fuel = tuning.fuel_capacity;
+    }
+
+    const bool need_fuel = pad.refuel && (heli.fuel < tuning.fuel_capacity - 1.5f);
     const bool need_repair = pad.repair && (combat.player_hp() < combat.player_max_hp() - 0.01f);
     const bool need_rearm = pad.rearm && (combat.mg_ammo() < combat.mg_max_ammo() ||
                                           combat.missiles_ammo() < combat.missiles_max_ammo());
