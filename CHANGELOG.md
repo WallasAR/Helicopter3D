@@ -1,5 +1,11 @@
 # Changelog
 
+## [phase-5] - 2026-12-09
+- Implemented fuel burn in `HelicopterSim` (`fuel_base_rate_per_s = 1.0/s`, `+50%` at max horizontal speed), engine cutout/freefall when fuel empties mid-air, and startup lock when empty.
+- Added exact touchdown metrics (`touchdown_just_occurred`, vertical speed, max tilt) and zero-allocation `HelipadSystem` evaluating soft landings (`vy < 2 m/s`, `tilt < 10 deg`, inside pad -> `+250` score `"POUSO PERFEITO! +250"`) and ~3 s grounded refuel/rearm/repair service.
+- Added HUD fuel gauge (`icon_fuel` + `bar_fill_fuel` / `bar_fill_danger`), low/empty fuel warnings, perfect landing banner, and helipad service progress readout.
+- Added unit tests for fuel depletion fallout and helipad soft landing + 3 s resource replenishment.
+
 ## [phase-4] - 2026-12-08
 - Implemented zero-allocation pure-core `CombatSim` (`std::array` enemy & projectile pools), swept `segment_intersects_sphere` collision, machine gun (10 rps, 120 ammo, 1.5 deg spread, 120 m/s), and lock-on missiles (6 units, 12 deg cone / 1.0 s lock, 150 m range, 40 m/s homing + smoke trail).
 - Added 3 enemy archetypes (`turret`, `aa_tank`, `drone`) with `Patrol -> Alert -> Attack` FSM loaded from `assets/data/enemies.json` via `load_enemy_specs`, plus deterministic unit tests for MG/missile kills, player death, and FSM transitions.

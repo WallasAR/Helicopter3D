@@ -66,6 +66,13 @@
 - **Choice:** Store active enemies (`kMaxEnemies = 64`, fixed 8-point patrol arrays) and projectiles (`kMaxProjectiles = 160`) in `CombatSim` `std::array` pools with swept segment-sphere tests, and prebuild shared `turret`, `aa_tank`, `drone`, and `missile` meshes once in `CombatRenderer::init()`.
 - **Rationale:** Guarantees zero per-frame heap allocations during combat, prevents high-speed (120 m/s) MG tunneling, and keeps WebGL draw calls ~65 per frame.
 
+## 2026-12-09 — Phase 5: Fuel, Helipad Resupply, and Soft Landing
+
+### D015: Interpolated 3 s Grounded Service & Pad Idle Fuel Hysteresis
+- **Choice:** Snapshot starting fuel/HP/MG/missiles when landing on a servicing pad and linearly restore permitted resources over `3.0 s` (`service_timer_s_`), keeping partial gains if the player lifts off early; while idle on a refueling pad above `capacity - 1.5`, silently keep fuel topped off instead of restarting the 3 s cycle every tick.
+- **Rationale:** Matches the ~3 s resupply cadence regardless of depletion depth while preventing idle engine spooling on a pad from repeatedly triggering `"REABASTECENDO"`.
+
+
 
 
 
