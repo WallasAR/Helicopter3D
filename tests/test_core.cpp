@@ -563,6 +563,53 @@ TEST_CASE("CombatSim enemy FSM transitions Patrol -> Alert -> Attack and can kil
     CHECK(heli.engine == h3d::EngineState::Falling);
 }
 
+TEST_CASE("HelicopterSim consumes fuel faster at full speed and falls/crashes when empty") {
+    h3d::FlightTuning fast_drain{};
+    fast_drain.fuel_capacity = 10.0f;
+    fast_drain.fuel_base_rate_per_s = 1.0f;
+    fast_drain.fuel_max_speed_bonus = 0.5f;
+
+    h3d::HelicopterSim sim(fast_drain);
+    sim.reset({0.0f, 0.0f}, 0.0f, 0.0f);
+
+    h3d::InputState toggle{};
+    toggle.toggle_engine = true;
+    sim.step(h3d::kFixedDt, toggle, 0.0f);
+
+    h3d::InputState idle{};
+    for (int i = 0; i < 190; ++i) {
+        sim.step(h3d::kFixedDt, idle, 0.0f);
+    }
+    REQUIRE(sim.state().engine == h3d::EngineState::On);
+
+    // Climb off the ground and accelerate forward until fuel runs out
+    h3d::InputState fly{};
+    fly.collective = 1.0f;
+    for (int i = 0; i < 90; ++i) {
+        sim.step(h3d::kFixedDt, fly, 0.0f);
+    }
+    REQUIRE(sim.state().agl_m > 3.0f);
+
+    fly.collective = 0.0f;
+    fly.move_forward = 1.0f;
+    bool fell_on_empty = false;
+    bool crashed = false;
+    for (int i = 0; i < 900; ++i) {
+        sim.step(h3d::kFixedDt, fly, 0.0f);
+        if (sim.state().fuel <= 0.0f && sim.state().engine == h3d::EngineState::Falling) {
+            fell_on_empty = true;
+        }
+        if (sim.state().crash_just_triggered) {
+            crashed = true;
+            break;
+        }
+    }
+    CHECK(fell_on_empty);
+    CHECK(crashed);
+    CHECK(sim.state().fuel == doctest::Approx(0.0f));
+    CHECK(sim.state().engine == h3d::EngineState::Crashed);
+}
+
 TEST_CASE("enemy_loader parses enemies.json and converts teste_01 spawns") {
     const std::string assets_dir = H3D_TEST_ASSETS_DIR;
     auto specs_res = h3d::load_enemy_specs(assets_dir + "/data/enemies.json");

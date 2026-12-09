@@ -56,6 +56,8 @@ glm::vec3 HelicopterSim::right_xz() const {
 void HelicopterSim::step(float dt, const InputState& input, float ground_y) {
     prev_ = curr_;
     curr_.crash_just_triggered = false;
+    curr_.touchdown_just_occurred = false;
+    curr_.fuel_empty_triggered = false;
 
     const float rest_y = ground_y + tuning_.skid_height_m;
     curr_.agl_m = std::max(0.0f, curr_.pos.y - rest_y);
@@ -69,7 +71,11 @@ void HelicopterSim::step(float dt, const InputState& input, float ground_y) {
     // Engine state transitions on toggle edge
     if (input.toggle_engine) {
         if (curr_.engine == EngineState::Off) {
-            curr_.engine = EngineState::Spooling;
+            if (curr_.fuel > 0.01f) {
+                curr_.engine = EngineState::Spooling;
+            } else {
+                curr_.fuel_empty_triggered = true;
+            }
         } else if (curr_.engine == EngineState::Spooling || curr_.engine == EngineState::On) {
             if (curr_.agl_m <= 0.25f) {
                 curr_.engine = EngineState::Off;
@@ -92,6 +98,25 @@ void HelicopterSim::step(float dt, const InputState& input, float ground_y) {
         curr_.rotor_rpm = std::max(0.0f, curr_.rotor_rpm - dt / tuning_.spool_down_time_s);
     } else if (curr_.engine == EngineState::Crashed) {
         curr_.rotor_rpm = 0.0f;
+    }
+
+    // Fuel consumption when engine is spooling or running (spec 8.1: base 1/s, +50% at max speed)
+    if (curr_.engine == EngineState::Spooling || curr_.engine == EngineState::On) {
+        const float horiz_spd = std::hypot(curr_.vel.x, curr_.vel.z);
+        const float speed_ratio =
+            std::clamp(horiz_spd / std::max(0.1f, tuning_.max_horiz_speed_mps), 0.0f, 1.0f);
+        const float burn_rate =
+            tuning_.fuel_base_rate_per_s * (1.0f + speed_ratio * tuning_.fuel_max_speed_bonus);
+        curr_.fuel = std::max(0.0f, curr_.fuel - burn_rate * dt);
+        if (curr_.fuel <= 0.0f) {
+            curr_.fuel = 0.0f;
+            curr_.fuel_empty_triggered = true;
+            if (curr_.agl_m > 0.25f) {
+                curr_.engine = EngineState::Falling;
+            } else {
+                curr_.engine = EngineState::Off;
+            }
+        }
     }
 
     curr_.main_rotor_deg = wrap_deg_360(curr_.main_rotor_deg + curr_.rotor_rpm * 780.0f * dt);
@@ -222,9 +247,17 @@ void HelicopterSim::step(float dt, const InputState& input, float ground_y) {
             curr_.pitch_deg = 8.0f;
             curr_.roll_deg = 12.0f;
             curr_.crash_just_triggered = true;
-        } else if (curr_.engine == EngineState::Off || curr_.engine == EngineState::Spooling) {
-            curr_.vel.x = 0.0f;
-            curr_.vel.z = 0.0f;
+        } else {
+            if (!prev_.grounded) {
+                curr_.touchdown_just_occurred = true;
+                curr_.touchdown_vy_mps = std::max(0.0f, impact_speed);
+                curr_.touchdown_tilt_deg =
+                    std::max(std::abs(curr_.pitch_deg), std::abs(curr_.roll_deg));
+            }
+            if (curr_.engine == EngineState::Off || curr_.engine == EngineState::Spooling) {
+                curr_.vel.x = 0.0f;
+                curr_.vel.z = 0.0f;
+            }
         }
     } else {
         curr_.agl_m = curr_.pos.y - rest_y;

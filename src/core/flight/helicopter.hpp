@@ -32,6 +32,10 @@ struct HelicopterState {
     float agl_m = 0.0f;
     bool grounded = true;
     bool crash_just_triggered = false;
+    bool touchdown_just_occurred = false;
+    bool fuel_empty_triggered = false;
+    float touchdown_vy_mps = 0.0f;
+    float touchdown_tilt_deg = 0.0f;
     float fuel = 100.0f;
 };
 
