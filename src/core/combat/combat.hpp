@@ -232,6 +232,9 @@ class CombatSim {
         return hit_marker_timer_;
     }
 
+    void add_score(int points);
+    void set_resources(float hp, int mg_ammo, int missiles_ammo);
+
     glm::vec3 enemy_center(const EnemyEntity& e) const;
 
   private:

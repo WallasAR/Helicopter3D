@@ -17,6 +17,7 @@ add_library(h3d_core STATIC
   src/core/flight/helicopter.cpp
   src/core/sim/clock.cpp
   src/core/sim/particles.cpp
+  src/core/world/helipad.cpp
   src/core/world/terrain.cpp
 )
 target_include_directories(h3d_core PUBLIC "${CMAKE_SOURCE_DIR}/src")

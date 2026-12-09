@@ -16,6 +16,7 @@
 #include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
 #include "core/sim/particles.hpp"
+#include "core/world/helipad.hpp"
 #include "core/world/terrain.hpp"
 #include "render/mesh_gen.hpp"
 
@@ -608,6 +609,94 @@ TEST_CASE("HelicopterSim consumes fuel faster at full speed and falls/crashes wh
     CHECK(crashed);
     CHECK(sim.state().fuel == doctest::Approx(0.0f));
     CHECK(sim.state().engine == h3d::EngineState::Crashed);
+}
+
+TEST_CASE("HelipadSystem detects perfect landing and completes 3s refuel/rearm/repair") {
+    // Threshold predicate checks
+    CHECK(h3d::HelipadSystem::is_perfect_landing(1.2f, 4.0f, true));
+    CHECK(!h3d::HelipadSystem::is_perfect_landing(2.1f, 4.0f, true));
+    CHECK(!h3d::HelipadSystem::is_perfect_landing(1.2f, 10.5f, true));
+    CHECK(!h3d::HelipadSystem::is_perfect_landing(1.2f, 4.0f, false));
+
+    h3d::HelicopterSim sim;
+    sim.reset({50.0f, 50.0f}, 0.0f, 0.0f);
+
+    h3d::CombatSim combat;
+    h3d::TerrainField terrain;
+    std::vector<float> heights(64 * 64, 0.0f);
+    std::vector<std::uint8_t> mats(64 * 64, 0);
+    terrain.init(64, 64, 2.0f, 40.0f, 0.0f, heights, mats);
+    combat.reset({}, terrain);
+
+    h3d::HelipadSystem pads;
+    pads.reset({{{50.0f, 50.0f}, 9.0f, true, true, true}});
+
+    // Start engine, lift up, then gently touch down inside pad with low tilt and vy < 2 m/s
+    h3d::InputState toggle{};
+    toggle.toggle_engine = true;
+    sim.step(h3d::kFixedDt, toggle, 0.0f);
+    h3d::InputState idle{};
+    for (int i = 0; i < 190; ++i) {
+        sim.step(h3d::kFixedDt, idle, 0.0f);
+    }
+    h3d::InputState climb{};
+    climb.collective = 1.0f;
+    for (int i = 0; i < 45; ++i) {
+        sim.step(h3d::kFixedDt, climb, 0.0f);
+    }
+    for (int i = 0; i < 45; ++i) {
+        sim.step(h3d::kFixedDt, idle, 0.0f);
+    }
+    REQUIRE(sim.state().agl_m > 1.0f);
+
+    // Gentle controlled descent onto the pad (flare to keep vy < 2 m/s, tilt < 10 deg)
+    h3d::InputState descend{};
+    bool got_perfect = false;
+    for (int i = 0; i < 600; ++i) {
+        descend.collective = (sim.state().vel.y > -1.0f) ? -0.25f : 0.0f;
+        sim.step(h3d::kFixedDt, descend, 0.0f);
+        const auto ev = pads.step(h3d::kFixedDt, sim.mutable_state(), sim.tuning(), combat);
+        if (ev.perfect_landing_now) {
+            got_perfect = true;
+            break;
+        }
+        if (sim.state().grounded) {
+            break;
+        }
+    }
+    REQUIRE(sim.state().grounded);
+    CHECK(got_perfect);
+    CHECK(pads.perfect_landings_count() == 1);
+    CHECK(combat.score() == h3d::HelipadSystem::kPerfectLandingBonus);
+
+    // Deplete resources and verify 3.0s grounded service replenishes fuel, HP, MG, and missiles
+    sim.mutable_state().fuel = 25.0f;
+    combat.set_resources(40.0f, 30, 1);
+
+    // Step ~1.5s: should be actively servicing and partially restored
+    for (int i = 0; i < 90; ++i) {
+        pads.step(h3d::kFixedDt, sim.mutable_state(), sim.tuning(), combat);
+    }
+    CHECK(pads.is_servicing());
+    CHECK(sim.state().fuel > 50.0f);
+    CHECK(sim.state().fuel < 99.0f);
+    CHECK(combat.player_hp() > 60.0f);
+
+    // Complete remaining ~1.6s: completes full refuel, rearm, and repair
+    bool completed = false;
+    for (int i = 0; i < 100; ++i) {
+        const auto ev = pads.step(h3d::kFixedDt, sim.mutable_state(), sim.tuning(), combat);
+        if (ev.service_completed_now) {
+            completed = true;
+            break;
+        }
+    }
+    CHECK(completed);
+    CHECK(!pads.is_servicing());
+    CHECK(sim.state().fuel == doctest::Approx(sim.tuning().fuel_capacity));
+    CHECK(combat.player_hp() == doctest::Approx(combat.player_max_hp()));
+    CHECK(combat.mg_ammo() == combat.mg_max_ammo());
+    CHECK(combat.missiles_ammo() == combat.missiles_max_ammo());
 }
 
 TEST_CASE("enemy_loader parses enemies.json and converts teste_01 spawns") {

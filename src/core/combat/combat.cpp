@@ -161,6 +161,18 @@ glm::vec3 CombatSim::enemy_center(const EnemyEntity& e) const {
     return e.pos + glm::vec3(0.0f, spec.hit_height_m * 0.5f, 0.0f);
 }
 
+void CombatSim::add_score(int points) {
+    if (points > 0) {
+        score_ += points;
+    }
+}
+
+void CombatSim::set_resources(float hp, int mg_ammo, int missiles_ammo) {
+    player_hp_ = std::clamp(hp, 0.0f, weapons_.player_max_hp);
+    mg_ammo_ = std::clamp(mg_ammo, 0, weapons_.mg_max_ammo);
+    missiles_ammo_ = std::clamp(missiles_ammo, 0, weapons_.missile_max_ammo);
+}
+
 int CombatSim::active_projectile_count() const {
     int count = 0;
     for (const auto& p : projectiles_) {
