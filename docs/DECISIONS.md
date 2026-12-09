@@ -82,6 +82,17 @@
 - **Choice:** Mount Emscripten `IDBFS` at `/save` during `Platform::init()`, sync existing saves asynchronously via `FS.syncfs(true, ...)` calling exported `_h3d_on_idbfs_ready`, and flush back via `FS.syncfs(false, ...)` after each upgrade/skin/result write; use `emscripten_run_script` raw strings instead of zero-arg `EM_ASM` to satisfy `-Wpedantic -Werror`.
 - **Rationale:** Avoids blocking startup while ensuring IndexedDB persistence reloads cleanly across browser sessions and obeys strict C++17 pedantic warning flags.
 
+## 2026-12-09 — Phase 7: Complete HUD, Audio System, Pause/Settings, and Multi-Input
+
+### D018: Procedural `miniaudio` Chiptune Data Source & Post-Gesture Init
+- **Choice:** Implement chiptune background music as a zero-allocation `ma_data_source` PCM generator (square lead, triangle bass, noise percussion at 44.1 kHz) mixed alongside decoded WAV SFX from `sfx.json`, initializing `AudioSystem` only after `Platform::audio_engine()` becomes valid (immediately on desktop, after first user gesture on Web).
+- **Rationale:** Avoids shipping extra large audio files while honoring browser autoplay policies and providing independent SFX/music volume groups.
+
+### D019: Pure-Core `TouchControls` & Adaptive Radar Placement
+- **Choice:** Keep virtual joystick/button hit-testing and deadzone math in `src/core/input/touch_controls.*` (`std::array` finger slots) for deterministic unit testing, and automatically relocate the 64x64 radar minimap from bottom-right to upper-left when touch overlays are active.
+- **Rationale:** Guarantees mobile/touch usability without overlapping the right virtual stick while keeping desktop HUD placement clean.
+
+
 
 
 

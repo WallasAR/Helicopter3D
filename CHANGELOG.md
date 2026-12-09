@@ -1,5 +1,11 @@
 # Changelog
 
+## [phase-7] - 2026-12-09
+- Completed pixel-crisp 320x180 HUD in `HudOverlay` and `Renderer`: 120 px wrapping `compass.png`, `radar_frame` minimap with rotated heading-up blips, directional `objective_arrow` with distance readout, and always-visible flight telemetry (`ALT`, `V`).
+- Added `AudioSystem` (`miniaudio`) loading `assets/audio/sfx/sfx.json` with post-gesture Web Audio initialization, pitch/volume-modulated engine/rotor/wind/alert loops, group randomization (`mg_shot`, `hit_metal`), and a synthesized 120 BPM chiptune music loop.
+- Added `GameScreen::Paused` (`CONTINUAR`, `CONFIGURACOES`, `REINICIAR`, `SAIR P/ MAPAS`) and `GameScreen::Settings` (SFX volume, music volume, integer render scale cap, touch controls mode) persisted in `PlayerProfile::settings`.
+- Added `SDL_GameController` support (analog sticks, triggers, buttons, hotplug) and zero-allocation `TouchControls` dual virtual joysticks + action buttons (`M`, `R`, `I`, `P`) rendered with `touch.png`.
+
 ## [phase-6] - 2026-12-09
 - Implemented zero-allocation data-driven `MissionSystem` (`Destroy`, `Land` with `after` dependency gating, ordered `Checkpoints` with par-time bonus, `Rescue`, `Deliver`), combo scoring (`x1..x5` within 6 s window), and `Bronze`/`Silver`/`Gold` medals.
 - Implemented `PlayerProfile` meta-progression (credits, 4 upgrade tracks: `Rotor`, `Armor`, `Fuel`, `Ammo`, 5 unlockable helicopter skins applied to `HeliModel`, per-map records/medals) with JSON serialization (`profile_storage`) backed by `SDL_GetPrefPath` (native) and `/save` `IDBFS` (Web).
