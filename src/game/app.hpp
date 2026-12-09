@@ -9,6 +9,7 @@
 #include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
 #include "core/sim/particles.hpp"
+#include "core/world/helipad.hpp"
 #include "platform/platform.hpp"
 #include "render/renderer.hpp"
 
@@ -39,11 +40,13 @@ class App {
     ChaseCamera chase_cam_;
     ParticlePool particles_;
     CombatSim combat_;
+    HelipadSystem helipads_;
 
     std::vector<std::string> available_maps_;
     std::size_t current_map_index_ = 0;
     MapData current_map_;
     std::vector<EnemySpawnInput> current_spawns_;
+    std::vector<HelipadZone> current_helipads_;
     glm::vec3 last_aim_dir_{0.0f, 0.0f, -1.0f};
 
     float fps_smoothed_ = 60.0f;

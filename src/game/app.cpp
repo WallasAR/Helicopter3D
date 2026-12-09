@@ -33,6 +33,12 @@ Result<void> App::load_map_by_index(std::size_t index) {
     current_spawns_ = std::move(spawns_res.value());
     current_map_index_ = index;
 
+    current_helipads_.clear();
+    current_helipads_.reserve(current_map_.helipads.size());
+    for (const auto& hp : current_map_.helipads) {
+        current_helipads_.push_back({hp.pos, hp.radius_m, hp.refuel, hp.rearm, hp.repair});
+    }
+
     auto ren_map = renderer_.set_map(current_map_);
     if (ren_map.is_err()) {
         return ren_map;
@@ -48,6 +54,7 @@ Result<void> App::load_map_by_index(std::size_t index) {
     chase_cam_.reset(heli_.state());
     particles_.clear();
     combat_.reset(current_spawns_, current_map_.terrain);
+    helipads_.reset(current_helipads_);
     last_aim_dir_ = heli_.forward_xz();
     return Result<void>::ok();
 }
@@ -138,6 +145,11 @@ void App::step_simulation(const InputState& input) {
         chase_cam_.add_shake(combat_ev.camera_shake);
     }
 
+    helipads_.step(dt, heli_.mutable_state(), heli_.tuning(), combat_);
+    if (heli_.state().fuel_empty_triggered && heli_.state().engine == EngineState::Falling) {
+        chase_cam_.add_shake(0.35f);
+    }
+
     chase_cam_.step(dt, heli_.state(), input.cam_orbit, input.cam_pitch, input.cam_zoom);
 
     const float post_gy =
@@ -200,6 +212,7 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
             chase_cam_.reset(heli_.state());
             particles_.clear();
             combat_.reset(current_spawns_, current_map_.terrain);
+            helipads_.reset(current_helipads_);
             last_aim_dir_ = heli_.forward_xz();
             step_in.reset_requested = false;
             continue;
@@ -217,10 +230,12 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     snap.heli = heli_.interpolated(alpha);
     snap.ground_y_under_heli =
         current_map_.terrain.height_at(snap.heli.pos.x, snap.heli.pos.z, true);
+    snap.fuel_capacity = heli_.tuning().fuel_capacity;
     snap.cam_pos = chase_cam_.position(alpha);
     snap.cam_target = chase_cam_.look_target(alpha);
     snap.particles = &particles_;
     snap.combat = &combat_;
+    snap.helipads = &helipads_;
     snap.map = &current_map_;
     snap.aim_dir = last_aim_dir_;
     snap.fps = fps_smoothed_;
