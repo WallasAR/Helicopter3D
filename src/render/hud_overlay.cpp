@@ -31,7 +31,10 @@ HudOverlay::~HudOverlay() {
 }
 
 Result<void> HudOverlay::init(const std::string& hud_png_path, const std::string& hud_json_path,
-                              const std::string& vignette_png_path) {
+                              const std::string& vignette_png_path,
+                              const std::string& compass_png_path,
+                              const std::string& touch_png_path,
+                              const std::string& touch_json_path) {
     shutdown();
 
     auto atlas_res = SpriteAtlas::from_json_file(hud_json_path);
@@ -39,6 +42,12 @@ Result<void> HudOverlay::init(const std::string& hud_png_path, const std::string
         return Result<void>::err(atlas_res.error().message);
     }
     hud_atlas_ = std::move(atlas_res.value());
+
+    auto touch_atlas_res = SpriteAtlas::from_json_file(touch_json_path);
+    if (touch_atlas_res.is_err()) {
+        return Result<void>::err(touch_atlas_res.error().message);
+    }
+    touch_atlas_ = std::move(touch_atlas_res.value());
 
     auto hud_res = Texture2D::from_png(hud_png_path);
     if (hud_res.is_err()) {
@@ -51,6 +60,18 @@ Result<void> HudOverlay::init(const std::string& hud_png_path, const std::string
         return Result<void>::err(vig_res.error().message);
     }
     vignette_tex_ = std::move(vig_res.value());
+
+    auto cmp_res = Texture2D::from_png(compass_png_path, true, false);
+    if (cmp_res.is_err()) {
+        return Result<void>::err(cmp_res.error().message);
+    }
+    compass_tex_ = std::move(cmp_res.value());
+
+    auto tch_res = Texture2D::from_png(touch_png_path);
+    if (tch_res.is_err()) {
+        return Result<void>::err(tch_res.error().message);
+    }
+    touch_tex_ = std::move(tch_res.value());
 
     glGenVertexArrays(1, &vao_);
     glGenBuffers(1, &vbo_);
@@ -74,8 +95,12 @@ Result<void> HudOverlay::init(const std::string& hud_png_path, const std::string
 
     hud_verts_.resize(kMaxQuads * 6);
     vig_verts_.resize(6);
+    compass_verts_.resize(6);
+    touch_verts_.resize(64 * 6);
     hud_vert_count_ = 0;
     vig_vert_count_ = 0;
+    compass_vert_count_ = 0;
+    touch_vert_count_ = 0;
     initialized_ = true;
     return Result<void>::ok();
 }
@@ -91,10 +116,16 @@ void HudOverlay::shutdown() {
     }
     hud_tex_ = Texture2D{};
     vignette_tex_ = Texture2D{};
+    compass_tex_ = Texture2D{};
+    touch_tex_ = Texture2D{};
     hud_verts_.clear();
     vig_verts_.clear();
+    compass_verts_.clear();
+    touch_verts_.clear();
     hud_vert_count_ = 0;
     vig_vert_count_ = 0;
+    compass_vert_count_ = 0;
+    touch_vert_count_ = 0;
     initialized_ = false;
 }
 
@@ -115,16 +146,49 @@ void HudOverlay::push_quad(std::vector<UiVertex>& dst, std::size_t& count, float
     count += 6;
 }
 
-void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
-                      const HelicopterState& heli, float fuel_capacity, glm::vec3 aim_dir,
-                      const glm::mat4& view_proj, int screen_w, int screen_h, float alpha,
-                      int& out_draw_calls) {
-    if (!initialized_) {
+void HudOverlay::push_rotated_quad(std::vector<UiVertex>& dst, std::size_t& count, float cx,
+                                   float cy, float w, float h, float angle_rad, glm::vec4 uv_rect,
+                                   glm::vec4 color) {
+    if (count + 6 > dst.size()) {
+        return;
+    }
+    const float c = std::cos(angle_rad);
+    const float s = std::sin(angle_rad);
+    const float hw = w * 0.5f;
+    const float hh = h * 0.5f;
+
+    auto rot = [&](float lx, float ly) -> glm::vec2 {
+        return {cx + lx * c - ly * s, cy + lx * s + ly * c};
+    };
+
+    const glm::vec2 p0 = rot(-hw, -hh);
+    const glm::vec2 p1 = rot(hw, -hh);
+    const glm::vec2 p2 = rot(hw, hh);
+    const glm::vec2 p3 = rot(-hw, hh);
+
+    auto* v = &dst[count];
+    v[0] = {p0, {uv_rect.x, uv_rect.y}, color};
+    v[1] = {p1, {uv_rect.z, uv_rect.y}, color};
+    v[2] = {p2, {uv_rect.z, uv_rect.w}, color};
+    v[3] = {p0, {uv_rect.x, uv_rect.y}, color};
+    v[4] = {p2, {uv_rect.z, uv_rect.w}, color};
+    v[5] = {p3, {uv_rect.x, uv_rect.w}, color};
+    count += 6;
+}
+
+void HudOverlay::draw(const ShaderProgram& ui_shader, const FrameSnapshot& snapshot,
+                      const glm::mat4& view_proj, int screen_w, int screen_h, int& out_draw_calls) {
+    if (!initialized_ || snapshot.combat == nullptr) {
         return;
     }
 
+    const CombatSim& combat = *snapshot.combat;
+    const HelicopterState& heli = snapshot.heli;
+
     hud_vert_count_ = 0;
     vig_vert_count_ = 0;
+    compass_vert_count_ = 0;
+    touch_vert_count_ = 0;
 
     // 1. Damage flash vignette
     if (combat.damage_flash_alpha() > 0.01f) {
@@ -133,14 +197,22 @@ void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
                   static_cast<float>(screen_h), {0.0f, 0.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, a});
     }
 
-    // 2. Crosshair aligned with actual weapon aim direction
+    // 2. Top-center sliding compass (120 px window centered on heli yaw_deg)
+    {
+        const float u_center = heli.yaw_deg / 360.0f;
+        const float u_half = (120.0f * 0.5f) / 360.0f;
+        push_quad(compass_verts_, compass_vert_count_, 100.0f, 4.0f, 120.0f, 14.0f,
+                  {u_center - u_half, 0.0f, u_center + u_half, 1.0f}, {1.0f, 1.0f, 1.0f, 0.92f});
+    }
+
+    // 3. Crosshair aligned with actual weapon aim direction
     if (combat.player_hp() > 0.0f && heli.engine != EngineState::Crashed) {
         const float yaw_rad = glm::radians(heli.yaw_deg);
         const glm::vec3 heli_fwd(std::sin(yaw_rad), 0.0f, -std::cos(yaw_rad));
         const glm::vec3 muzzle = heli.pos + heli_fwd * 1.6f + glm::vec3(0.0f, -0.35f, 0.0f);
         glm::vec2 reticle_px(static_cast<float>(screen_w) * 0.5f,
                              static_cast<float>(screen_h) * 0.5f);
-        if (project_to_screen(muzzle + aim_dir * 48.0f, view_proj, screen_w, screen_h,
+        if (project_to_screen(muzzle + snapshot.aim_dir * 48.0f, view_proj, screen_w, screen_h,
                               reticle_px)) {
             reticle_px.x = std::clamp(reticle_px.x, 12.0f, static_cast<float>(screen_w) - 12.0f);
             reticle_px.y = std::clamp(reticle_px.y, 12.0f, static_cast<float>(screen_h) - 12.0f);
@@ -155,12 +227,12 @@ void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
         }
     }
 
-    // 3. Missile lock-on reticle projected onto locked enemy
+    // 4. Missile lock-on reticle projected onto locked enemy
     const int lock_idx = combat.lock_target_index();
     if (lock_idx >= 0 && lock_idx < static_cast<int>(CombatSim::kMaxEnemies)) {
         const auto& target = combat.enemies()[static_cast<std::size_t>(lock_idx)];
         if (target.active && target.alive) {
-            const float t = std::clamp(alpha, 0.0f, 1.0f);
+            const float t = std::clamp(snapshot.interpolation_alpha, 0.0f, 1.0f);
             const glm::vec3 interp_pos = target.prev_pos + (target.pos - target.prev_pos) * t;
             const glm::vec3 center =
                 interp_pos +
@@ -182,8 +254,89 @@ void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
         }
     }
 
-    // 4. Bottom-left Fuel, Health & MG Ammo bars + Missile icon
-    const float fuel_frac = std::clamp(heli.fuel / std::max(1.0f, fuel_capacity), 0.0f, 1.0f);
+    // 5. Objective arrow under compass pointing toward active objective
+    if (snapshot.mission != nullptr) {
+        glm::vec3 obj_pos{};
+        if (snapshot.mission->active_target_position(combat, obj_pos)) {
+            const float dx = obj_pos.x - heli.pos.x;
+            const float dz = obj_pos.z - heli.pos.z;
+            const float target_yaw = std::atan2(dx, -dz);
+            const float rel_angle = target_yaw - glm::radians(heli.yaw_deg);
+            const bool urgent =
+                (combat.player_hp() <= 30.0f || heli.fuel <= snapshot.fuel_capacity * 0.2f);
+            const char* arr_name = urgent ? "objective_arrow_danger" : "objective_arrow";
+            if (const AtlasRect* ar = hud_atlas_.find_rect(arr_name)) {
+                push_rotated_quad(hud_verts_, hud_vert_count_, 160.0f, 30.0f,
+                                  static_cast<float>(ar->w), static_cast<float>(ar->h), rel_angle,
+                                  hud_atlas_.uv_rect(*ar), glm::vec4(1.0f));
+            }
+        }
+    }
+
+    // 6. Radar minimap (bottom-right on desktop, top-left under telemetry if touch is visible)
+    if (const AtlasRect* rf = hud_atlas_.find_rect("radar_frame")) {
+        const float rx = snapshot.show_touch_controls ? 4.0f : 252.0f;
+        const float ry = snapshot.show_touch_controls ? 36.0f : 112.0f;
+        const float rcx = rx + 32.0f;
+        const float rcy = ry + 32.0f;
+        push_quad(hud_verts_, hud_vert_count_, rx, ry, static_cast<float>(rf->w),
+                  static_cast<float>(rf->h), hud_atlas_.uv_rect(*rf), {1.0f, 1.0f, 1.0f, 0.88f});
+
+        const float rad = glm::radians(heli.yaw_deg);
+        const glm::vec2 fwd(std::sin(rad), -std::cos(rad));
+        const glm::vec2 right(std::cos(rad), std::sin(rad));
+        constexpr float kRadarRangeM = 120.0f;
+        constexpr float kRadarRadiusPx = 27.0f;
+
+        auto to_radar = [&](float wx, float wz) -> glm::vec2 {
+            const glm::vec2 d(wx - heli.pos.x, wz - heli.pos.z);
+            glm::vec2 px((d.x * right.x + d.y * right.y) / kRadarRangeM * kRadarRadiusPx,
+                         -(d.x * fwd.x + d.y * fwd.y) / kRadarRangeM * kRadarRadiusPx);
+            const float plen = std::hypot(px.x, px.y);
+            if (plen > kRadarRadiusPx) {
+                px *= (kRadarRadiusPx / plen);
+            }
+            return {rcx + px.x, rcy + px.y};
+        };
+
+        if (snapshot.map != nullptr) {
+            if (const AtlasRect* bp = hud_atlas_.find_rect("blip_pad")) {
+                for (const auto& pad : snapshot.map->helipads) {
+                    const glm::vec2 p = to_radar(pad.pos.x, pad.pos.y);
+                    push_quad(hud_verts_, hud_vert_count_, p.x - 1.5f, p.y - 1.5f, 3.0f, 3.0f,
+                              hud_atlas_.uv_rect(*bp), glm::vec4(1.0f));
+                }
+            }
+        }
+        if (const AtlasRect* be = hud_atlas_.find_rect("blip_enemy")) {
+            for (const auto& e : combat.enemies()) {
+                if (!e.active || !e.alive) {
+                    continue;
+                }
+                const glm::vec2 p = to_radar(e.pos.x, e.pos.z);
+                push_quad(hud_verts_, hud_vert_count_, p.x - 1.5f, p.y - 1.5f, 3.0f, 3.0f,
+                          hud_atlas_.uv_rect(*be), glm::vec4(1.0f));
+            }
+        }
+        if (snapshot.mission != nullptr) {
+            glm::vec3 obj_pos{};
+            if (snapshot.mission->active_target_position(combat, obj_pos)) {
+                if (const AtlasRect* bo = hud_atlas_.find_rect("blip_objective")) {
+                    const glm::vec2 p = to_radar(obj_pos.x, obj_pos.z);
+                    push_quad(hud_verts_, hud_vert_count_, p.x - 1.5f, p.y - 1.5f, 3.0f, 3.0f,
+                              hud_atlas_.uv_rect(*bo), glm::vec4(1.0f));
+                }
+            }
+        }
+        if (const AtlasRect* bpl = hud_atlas_.find_rect("blip_player")) {
+            push_quad(hud_verts_, hud_vert_count_, rcx - 3.5f, rcy - 3.5f, 7.0f, 7.0f,
+                      hud_atlas_.uv_rect(*bpl), glm::vec4(1.0f));
+        }
+    }
+
+    // 7. Bottom-left Fuel, Health & MG Ammo bars + Missile icons
+    const float fuel_frac =
+        std::clamp(heli.fuel / std::max(1.0f, snapshot.fuel_capacity), 0.0f, 1.0f);
     const float hp_frac =
         std::clamp(combat.player_hp() / std::max(1.0f, combat.player_max_hp()), 0.0f, 1.0f);
     const float ammo_frac = std::clamp(static_cast<float>(combat.mg_ammo()) /
@@ -261,8 +414,42 @@ void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
         }
     }
 
-    if (vig_vert_count_ == 0 && hud_vert_count_ == 0) {
-        return;
+    // 8. Virtual Touch Controls overlay
+    if (snapshot.show_touch_controls) {
+        const AtlasRect* jbase = touch_atlas_.find_rect("joystick_base");
+        const AtlasRect* jknob = touch_atlas_.find_rect("joystick_knob");
+        const AtlasRect* btn_n = touch_atlas_.find_rect("btn_round");
+        const AtlasRect* btn_p = touch_atlas_.find_rect("btn_round_pressed");
+        if (jbase && jknob) {
+            const float br = 44.0f;
+            const float kr = 20.0f;
+            const glm::vec2 lc(40.0f, 138.0f);
+            const glm::vec2 rc(280.0f, 138.0f);
+            push_quad(touch_verts_, touch_vert_count_, lc.x - br * 0.5f, lc.y - br * 0.5f, br, br,
+                      touch_atlas_.uv_rect(*jbase), {1.0f, 1.0f, 1.0f, 0.55f});
+            push_quad(touch_verts_, touch_vert_count_,
+                      lc.x + snapshot.touch_left_knob.x * 22.0f - kr * 0.5f,
+                      lc.y + snapshot.touch_left_knob.y * 22.0f - kr * 0.5f, kr, kr,
+                      touch_atlas_.uv_rect(*jknob), {1.0f, 1.0f, 1.0f, 0.80f});
+
+            push_quad(touch_verts_, touch_vert_count_, rc.x - br * 0.5f, rc.y - br * 0.5f, br, br,
+                      touch_atlas_.uv_rect(*jbase), {1.0f, 1.0f, 1.0f, 0.55f});
+            push_quad(touch_verts_, touch_vert_count_,
+                      rc.x + snapshot.touch_right_knob.x * 22.0f - kr * 0.5f,
+                      rc.y + snapshot.touch_right_knob.y * 22.0f - kr * 0.5f, kr, kr,
+                      touch_atlas_.uv_rect(*jknob), {1.0f, 1.0f, 1.0f, 0.80f});
+        }
+        if (btn_n && btn_p) {
+            auto draw_tbtn = [&](float cx, float cy, bool pressed, glm::vec4 tint) {
+                const AtlasRect* b = pressed ? btn_p : btn_n;
+                push_quad(touch_verts_, touch_vert_count_, cx - 11.0f, cy - 11.0f, 22.0f, 22.0f,
+                          touch_atlas_.uv_rect(*b), tint);
+            };
+            draw_tbtn(242.0f, 148.0f, snapshot.touch_fire_pressed, {1.0f, 0.85f, 0.35f, 0.72f});
+            draw_tbtn(242.0f, 120.0f, snapshot.touch_missile_pressed, {1.0f, 0.45f, 0.35f, 0.72f});
+            draw_tbtn(280.0f, 98.0f, snapshot.touch_engine_pressed, {0.45f, 0.92f, 0.52f, 0.72f});
+            draw_tbtn(304.0f, 52.0f, snapshot.touch_pause_pressed, {0.75f, 0.85f, 0.95f, 0.72f});
+        }
     }
 
     glDisable(GL_DEPTH_TEST);
@@ -278,25 +465,23 @@ void HudOverlay::draw(const ShaderProgram& ui_shader, const CombatSim& combat,
     glBindVertexArray(vao_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
 
-    if (vig_vert_count_ > 0) {
-        vignette_tex_.bind(GL_TEXTURE0);
+    auto flush_tex = [&](const Texture2D& tex, const std::vector<UiVertex>& verts,
+                         std::size_t vcount) {
+        if (vcount == 0 || !tex.valid()) {
+            return;
+        }
+        tex.bind(GL_TEXTURE0);
         ui_shader.set_int("u_tex", 0);
-        glBufferSubData(GL_ARRAY_BUFFER, 0,
-                        static_cast<GLsizeiptr>(vig_vert_count_ * sizeof(UiVertex)),
-                        vig_verts_.data());
-        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vig_vert_count_));
+        glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(vcount * sizeof(UiVertex)),
+                        verts.data());
+        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vcount));
         ++out_draw_calls;
-    }
+    };
 
-    if (hud_vert_count_ > 0) {
-        hud_tex_.bind(GL_TEXTURE0);
-        ui_shader.set_int("u_tex", 0);
-        glBufferSubData(GL_ARRAY_BUFFER, 0,
-                        static_cast<GLsizeiptr>(hud_vert_count_ * sizeof(UiVertex)),
-                        hud_verts_.data());
-        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(hud_vert_count_));
-        ++out_draw_calls;
-    }
+    flush_tex(vignette_tex_, vig_verts_, vig_vert_count_);
+    flush_tex(compass_tex_, compass_verts_, compass_vert_count_);
+    flush_tex(hud_tex_, hud_verts_, hud_vert_count_);
+    flush_tex(touch_tex_, touch_verts_, touch_vert_count_);
 
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);

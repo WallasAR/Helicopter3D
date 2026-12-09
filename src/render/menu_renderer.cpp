@@ -64,7 +64,7 @@ const char* map_short_title(const std::string& id) {
 } // namespace
 
 UiRect MenuRenderer::main_menu_button(int idx) {
-    return {96.0f, 96.0f + static_cast<float>(idx) * 24.0f, 128.0f, 20.0f};
+    return {96.0f, 82.0f + static_cast<float>(idx) * 21.0f, 128.0f, 18.0f};
 }
 
 UiRect MenuRenderer::map_card_rect(int idx) {
@@ -97,6 +97,18 @@ UiRect MenuRenderer::briefing_back_rect() {
 
 UiRect MenuRenderer::briefing_go_rect() {
     return {196.0f, 136.0f, 96.0f, 20.0f};
+}
+
+UiRect MenuRenderer::pause_button_rect(int idx) {
+    return {92.0f, 52.0f + static_cast<float>(idx) * 22.0f, 136.0f, 18.0f};
+}
+
+UiRect MenuRenderer::settings_row_rect(int idx) {
+    return {52.0f, 44.0f + static_cast<float>(idx) * 22.0f, 216.0f, 18.0f};
+}
+
+UiRect MenuRenderer::settings_back_rect() {
+    return {112.0f, 136.0f, 96.0f, 18.0f};
 }
 
 UiRect MenuRenderer::result_button_rect(int idx) {
@@ -292,8 +304,9 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                       glm::vec4(1.0f));
         }
 
-        const char* labels[3] = {strings::kMenuPlay, strings::kMenuWorkshop, strings::kMenuQuit};
-        for (int i = 0; i < 3; ++i) {
+        const char* labels[4] = {strings::kMenuPlay, strings::kMenuWorkshop, strings::kMenuSettings,
+                                 strings::kMenuQuit};
+        for (int i = 0; i < 4; ++i) {
             const UiRect r = main_menu_button(i);
             const bool hov = (ui.menu_cursor == i) ||
                              (ui.ui_mouse_active && r.contains(ui.ui_mouse_x, ui.ui_mouse_y));
@@ -303,7 +316,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                 ++len;
             }
             const float tx = r.x + (r.w - static_cast<float>(len * 6)) * 0.5f;
-            font.draw_text(tx, r.y + 5.0f, labels[i],
+            font.draw_text(tx, r.y + 4.0f, labels[i],
                            hov ? glm::vec4(1.00f, 0.88f, 0.35f, 1.0f)
                                : glm::vec4(0.95f, 0.96f, 0.98f, 1.0f));
         }
@@ -446,6 +459,71 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
         draw_btn(bgo, true);
         font.draw_text(bback.x + 22.0f, bback.y + 5.0f, "VOLTAR", {0.9f, 0.9f, 0.95f, 1.0f});
         font.draw_text(bgo.x + 18.0f, bgo.y + 5.0f, "DECOLAR!", {0.52f, 1.00f, 0.56f, 1.0f});
+    } else if (ui.screen == GameScreen::Paused) {
+        if (panel_rect != nullptr) {
+            push_9slice(hud_verts_, hud_vert_count_, 76.0f, 24.0f, 168.0f, 126.0f, *panel_rect,
+                        hud_atlas_, 6, glm::vec4(1.0f));
+        }
+        font.draw_text(124.0f, 34.0f, strings::kPausedTitle, {1.00f, 0.85f, 0.29f, 1.0f});
+        const char* plabels[4] = {"CONTINUAR", "CONFIGURACOES", "REINICIAR", "SAIR P/ MAPAS"};
+        for (int i = 0; i < 4; ++i) {
+            const UiRect r = pause_button_rect(i);
+            const bool hov = (ui.pause_cursor == i) ||
+                             (ui.ui_mouse_active && r.contains(ui.ui_mouse_x, ui.ui_mouse_y));
+            draw_btn(r, hov);
+            int len = 0;
+            while (plabels[i][len] != '\0') {
+                ++len;
+            }
+            const float tx = r.x + (r.w - static_cast<float>(len * 6)) * 0.5f;
+            font.draw_text(tx, r.y + 4.0f, plabels[i],
+                           hov ? glm::vec4(1.00f, 0.88f, 0.35f, 1.0f)
+                               : glm::vec4(0.95f, 0.96f, 0.98f, 1.0f));
+        }
+    } else if (ui.screen == GameScreen::Settings) {
+        if (panel_rect != nullptr) {
+            push_9slice(hud_verts_, hud_vert_count_, 38.0f, 18.0f, 244.0f, 144.0f, *panel_rect,
+                        hud_atlas_, 6, glm::vec4(1.0f));
+        }
+        font.draw_text(120.0f, 26.0f, strings::kSettingsTitle, {1.00f, 0.85f, 0.29f, 1.0f});
+
+        const int sfx_pct = static_cast<int>(profile.settings.sfx_volume * 100.0f + 0.5f);
+        const int mus_pct = static_cast<int>(profile.settings.music_volume * 100.0f + 0.5f);
+        const char* scale_str = "AUTO";
+        char scale_buf[8];
+        if (profile.settings.render_scale > 0) {
+            std::snprintf(scale_buf, sizeof(scale_buf), "%dX", profile.settings.render_scale);
+            scale_str = scale_buf;
+        }
+        const char* touch_str = (profile.settings.touch_mode == 1)
+                                    ? "LIGADO"
+                                    : ((profile.settings.touch_mode == 2) ? "DESL" : "AUTO");
+
+        char rows[4][40];
+        std::snprintf(rows[0], sizeof(rows[0]), "VOLUME SFX:      %3d%%", sfx_pct);
+        std::snprintf(rows[1], sizeof(rows[1]), "VOLUME MUSICA:   %3d%%", mus_pct);
+        std::snprintf(rows[2], sizeof(rows[2]), "ESCALA VIDEO:    %4s", scale_str);
+        std::snprintf(rows[3], sizeof(rows[3]), "CONTROLE TOQUE: %6s", touch_str);
+
+        for (int i = 0; i < 4; ++i) {
+            const UiRect r = settings_row_rect(i);
+            const bool active = (ui.settings_cursor == i) ||
+                                (ui.ui_mouse_active && r.contains(ui.ui_mouse_x, ui.ui_mouse_y));
+            draw_btn(r, active);
+            font.draw_text(r.x + 8.0f, r.y + 4.0f, rows[i],
+                           active ? glm::vec4(1.00f, 0.90f, 0.35f, 1.0f)
+                                  : glm::vec4(0.92f, 0.94f, 0.96f, 1.0f));
+        }
+
+        const UiRect bback = settings_back_rect();
+        const bool back_hov = (ui.settings_cursor == 4) ||
+                              (ui.ui_mouse_active && bback.contains(ui.ui_mouse_x, ui.ui_mouse_y));
+        draw_btn(bback, back_hov);
+        font.draw_text(bback.x + 30.0f, bback.y + 4.0f, "VOLTAR",
+                       back_hov ? glm::vec4(1.00f, 0.88f, 0.35f, 1.0f)
+                                : glm::vec4(0.95f, 0.96f, 0.98f, 1.0f));
+        font.draw_text(52.0f, 166.0f, "ESQ/DIR OU CLIQUE PARA AJUSTAR",
+                       {0.72f, 0.78f, 0.88f, 1.0f});
     } else if (ui.screen == GameScreen::Result) {
         if (panel_rect != nullptr) {
             push_9slice(hud_verts_, hud_vert_count_, 14.0f, 14.0f, 292.0f, 154.0f, *panel_rect,

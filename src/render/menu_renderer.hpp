@@ -67,6 +67,9 @@ class MenuRenderer {
     static UiRect footer_go_rect();
     static UiRect briefing_back_rect();
     static UiRect briefing_go_rect();
+    static UiRect pause_button_rect(int idx);
+    static UiRect settings_row_rect(int idx);
+    static UiRect settings_back_rect();
     static UiRect result_button_rect(int idx);
 
   private:

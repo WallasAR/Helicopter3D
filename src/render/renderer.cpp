@@ -131,8 +131,10 @@ Result<void> Renderer::init() {
         return menu_res;
     }
 
-    auto hud_res = hud_overlay_.init(asset_path("ui/hud/hud.png"), asset_path("ui/hud/hud.json"),
-                                     asset_path("ui/hud/damage_vignette.png"));
+    auto hud_res = hud_overlay_.init(
+        asset_path("ui/hud/hud.png"), asset_path("ui/hud/hud.json"),
+        asset_path("ui/hud/damage_vignette.png"), asset_path("ui/hud/compass.png"),
+        asset_path("ui/hud/touch.png"), asset_path("ui/hud/touch.json"));
     if (hud_res.is_err()) {
         shutdown();
         return hud_res;
@@ -322,13 +324,19 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
                             map, *snapshot.mission, kInternalWidth, kInternalHeight, draws);
     } else {
         if (snapshot.combat != nullptr) {
-            hud_overlay_.draw(ui_shader_, *snapshot.combat, snapshot.heli, snapshot.fuel_capacity,
-                              snapshot.aim_dir, proj * view, kInternalWidth, kInternalHeight,
-                              snapshot.interpolation_alpha, draws);
+            hud_overlay_.draw(ui_shader_, snapshot, proj * view, kInternalWidth, kInternalHeight,
+                              draws);
         }
 
         glDisable(GL_CULL_FACE);
         debug_font_.begin();
+        const float horiz_spd = std::hypot(snapshot.heli.vel.x, snapshot.heli.vel.z);
+        if (!snapshot.show_debug_overlay) {
+            char fbuf[32];
+            std::snprintf(fbuf, sizeof(fbuf), "ALT:%4.1fM V:%4.1f", snapshot.heli.agl_m, horiz_spd);
+            debug_font_.draw_rect(4.0f, 4.0f, 94.0f, 14.0f, {0.06f, 0.07f, 0.13f, 0.78f});
+            debug_font_.draw_text(6.0f, 6.0f, fbuf, {0.56f, 0.82f, 0.94f, 1.0f});
+        }
         if (snapshot.combat != nullptr) {
             const int score = (snapshot.mission != nullptr) ? snapshot.mission->total_score()
                                                             : snapshot.combat->score();
@@ -373,6 +381,17 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
                     }
                     debug_font_.draw_text(226.0f, 26.0f, combat_line3, {0.56f, 0.92f, 0.62f, 1.0f});
                 }
+
+                glm::vec3 obj_pos{};
+                if (snapshot.mission->active_target_position(*snapshot.combat, obj_pos)) {
+                    const int dist_m =
+                        static_cast<int>(std::hypot(obj_pos.x - snapshot.heli.pos.x,
+                                                    obj_pos.z - snapshot.heli.pos.z) +
+                                         0.5f);
+                    char dbuf[16];
+                    std::snprintf(dbuf, sizeof(dbuf), "%3dM", dist_m);
+                    debug_font_.draw_text(148.0f, 39.0f, dbuf, {1.00f, 0.90f, 0.42f, 1.0f});
+                }
             }
         }
 
@@ -415,38 +434,42 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
         }
 
         if (snapshot.show_debug_overlay) {
-            debug_font_.draw_rect(4.0f, 4.0f, 186.0f, 44.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+            debug_font_.draw_rect(4.0f, 4.0f, 94.0f, 44.0f, {0.06f, 0.07f, 0.13f, 0.80f});
 
             char line1[64];
             char line2[64];
             char line3[64];
             char line4[64];
-            const float horiz_spd = std::hypot(snapshot.heli.vel.x, snapshot.heli.vel.z);
             const int rpm_pct = static_cast<int>(snapshot.heli.rotor_rpm * 100.0f + 0.5f);
 
-            std::snprintf(line1, sizeof(line1), "FPS:%3d DRAWS:%2d CH:%2d/%2d",
-                          static_cast<int>(snapshot.fps + 0.5f), last_draw_calls_,
-                          terrain_renderer_.last_visible_chunks(),
-                          terrain_renderer_.total_chunks());
-            std::snprintf(line2, sizeof(line2), "MOT:%-7s RPM:%3d%%",
-                          engine_label(snapshot.heli.engine), rpm_pct);
-            std::snprintf(line3, sizeof(line3), "ALT:%4.1fM  VEL:%4.1f", snapshot.heli.agl_m,
+            std::snprintf(line1, sizeof(line1), "FPS:%3d DRW:%2d",
+                          static_cast<int>(snapshot.fps + 0.5f), last_draw_calls_);
+            std::snprintf(line2, sizeof(line2), "MOT:%-6s%3d%%", engine_label(snapshot.heli.engine),
+                          rpm_pct);
+            std::snprintf(line3, sizeof(line3), "ALT:%4.1f V:%4.1f", snapshot.heli.agl_m,
                           horiz_spd);
-            std::snprintf(line4, sizeof(line4), "MAPA:%-12s", map.id.c_str());
+            std::snprintf(line4, sizeof(line4), "%-14s", map.id.c_str());
 
-            debug_font_.draw_text(8.0f, 6.0f, line1, {0.96f, 0.96f, 0.94f, 1.0f});
-            debug_font_.draw_text(8.0f, 16.0f, line2, {1.00f, 0.85f, 0.29f, 1.0f});
-            debug_font_.draw_text(8.0f, 26.0f, line3, {0.56f, 0.82f, 0.94f, 1.0f});
-            debug_font_.draw_text(8.0f, 36.0f, line4, {0.64f, 0.82f, 0.35f, 1.0f});
+            debug_font_.draw_text(6.0f, 6.0f, line1, {0.96f, 0.96f, 0.94f, 1.0f});
+            debug_font_.draw_text(6.0f, 16.0f, line2, {1.00f, 0.85f, 0.29f, 1.0f});
+            debug_font_.draw_text(6.0f, 26.0f, line3, {0.56f, 0.82f, 0.94f, 1.0f});
+            debug_font_.draw_text(6.0f, 36.0f, line4, {0.64f, 0.82f, 0.35f, 1.0f});
 
-            if (snapshot.heli.engine == EngineState::Off ||
-                snapshot.heli.engine == EngineState::Crashed) {
+            if (!snapshot.show_touch_controls && (snapshot.heli.engine == EngineState::Off ||
+                                                  snapshot.heli.engine == EngineState::Crashed)) {
                 const char* hint = (snapshot.heli.engine == EngineState::Crashed)
                                        ? strings::kHintCrashed
                                        : strings::kHintStart;
                 debug_font_.draw_rect(4.0f, 164.0f, 206.0f, 12.0f, {0.06f, 0.07f, 0.13f, 0.80f});
                 debug_font_.draw_text(8.0f, 165.0f, hint, {1.00f, 0.85f, 0.29f, 1.0f});
             }
+        }
+
+        if (snapshot.show_touch_controls) {
+            debug_font_.draw_text(239.0f, 144.0f, "M", {1.0f, 1.0f, 1.0f, 0.9f});
+            debug_font_.draw_text(239.0f, 116.0f, "R", {1.0f, 1.0f, 1.0f, 0.9f});
+            debug_font_.draw_text(277.0f, 94.0f, "I", {1.0f, 1.0f, 1.0f, 0.9f});
+            debug_font_.draw_text(301.0f, 48.0f, "P", {1.0f, 1.0f, 1.0f, 0.9f});
         }
         debug_font_.flush(ui_shader_, kInternalWidth, kInternalHeight, draws);
     }
@@ -459,7 +482,8 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
     glClear(GL_COLOR_BUFFER_BIT);
 
     const ViewportRect vp =
-        compute_integer_viewport(drawable_width, drawable_height, kInternalWidth, kInternalHeight);
+        compute_integer_viewport(drawable_width, drawable_height, kInternalWidth, kInternalHeight,
+                                 snapshot.max_render_scale);
     glViewport(vp.x, vp.y, vp.width, vp.height);
 
     blit_shader_.bind();
