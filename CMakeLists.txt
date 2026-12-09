@@ -68,6 +68,7 @@ h3d_apply_warnings(h3d_render)
 
 # 4. Platform abstraction (SDL2, main loop, audio, storage)
 add_library(h3d_platform STATIC
+  src/audio/audio_system.cpp
   src/platform/platform.cpp
 )
 target_include_directories(h3d_platform PUBLIC "${CMAKE_SOURCE_DIR}/src")
