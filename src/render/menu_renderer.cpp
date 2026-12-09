@@ -313,8 +313,8 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                        {0.06f, 0.08f, 0.14f, 0.92f});
         font.draw_text(8.0f, 4.0f, strings::kMapSelectTitle, {1.00f, 0.85f, 0.29f, 1.0f});
         char cred_buf[32];
-        std::snprintf(cred_buf, sizeof(cred_buf), "CREDITOS:$%d", profile.credits);
-        font.draw_text(210.0f, 4.0f, cred_buf, {0.56f, 0.92f, 0.52f, 1.0f});
+        std::snprintf(cred_buf, sizeof(cred_buf), "CREDITOS:%d", profile.credits);
+        font.draw_text(224.0f, 4.0f, cred_buf, {0.56f, 0.92f, 0.52f, 1.0f});
 
         // Left column: map cards
         const int count = std::min(3, static_cast<int>(catalog.size()));
@@ -367,7 +367,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
             if (lvl >= PlayerProfile::kMaxUpgradeLevel) {
                 std::snprintf(row_txt, sizeof(row_txt), "%-9s NV%d MAX", upg_names[i], lvl);
             } else {
-                std::snprintf(row_txt, sizeof(row_txt), "%-9s NV%d $%d", upg_names[i], lvl,
+                std::snprintf(row_txt, sizeof(row_txt), "%-9s NV%d %dCR", upg_names[i], lvl,
                               PlayerProfile::upgrade_cost(lvl + 1));
             }
             const bool can_buy = profile.can_buy_upgrade(kind);
@@ -472,7 +472,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
         char l4[48];
         std::snprintf(l1, sizeof(l1), "PONTUACAO TOTAL: %d", mission.total_score());
         std::snprintf(l2, sizeof(l2), "MEDALHA: %s", medal_label(medal));
-        std::snprintf(l3, sizeof(l3), "CREDITOS GANHOS: +$%d", ui.last_credits_earned);
+        std::snprintf(l3, sizeof(l3), "CREDITOS GANHOS: +%d", ui.last_credits_earned);
         std::snprintf(l4, sizeof(l4), "ANEIS:%d/%d  RESGATES:%d/%d", mission.checkpoints_passed(),
                       static_cast<int>(mission.checkpoint_count()), mission.survivors_rescued(),
                       static_cast<int>(mission.survivor_count()));
