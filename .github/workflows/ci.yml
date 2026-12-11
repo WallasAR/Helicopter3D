@@ -50,12 +50,13 @@ jobs:
         run: cmake --preset web-release
       - name: Build (web-release)
         run: cmake --build --preset web-release
-      - name: Verify dist artifacts
+      - name: Verify dist artifacts & <8 MiB budget
         run: |
           test -f dist/index.html
           test -f dist/index.js
           test -f dist/index.wasm
           test -f dist/index.data
+          python3 tools/package_itch.py
       - uses: actions/upload-artifact@v4
         with:
           name: helicopter3d-web
