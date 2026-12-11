@@ -107,6 +107,7 @@ if(EMSCRIPTEN)
     "SHELL:-sALLOW_MEMORY_GROWTH=1"
     "SHELL:-sINITIAL_MEMORY=33554432"
     "SHELL:-sSTACK_SIZE=262144"
+    "SHELL:-sASSERTIONS=0"
     "SHELL:-lidbfs.js"
     "SHELL:-sEXPORTED_FUNCTIONS=['_main','_h3d_unlock_audio','_h3d_on_idbfs_ready']"
     "SHELL:-sEXPORTED_RUNTIME_METHODS=['ccall','HEAPF32']"

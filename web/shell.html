@@ -13,6 +13,9 @@
       color: #f4f4f0;
       font-family: monospace;
       overflow: hidden;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -25,6 +28,7 @@
       align-items: center;
       justify-content: center;
       background: #0f1220;
+      touch-action: none;
     }
     canvas#canvas {
       display: block;
@@ -34,6 +38,7 @@
       image-rendering: crisp-edges;
       background: #1f2233;
       outline: none;
+      touch-action: none;
     }
     #overlay {
       position: absolute;
