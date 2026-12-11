@@ -92,6 +92,13 @@
 - **Choice:** Keep virtual joystick/button hit-testing and deadzone math in `src/core/input/touch_controls.*` (`std::array` finger slots) for deterministic unit testing, and automatically relocate the 64x64 radar minimap from bottom-right to upper-left when touch overlays are active.
 - **Rationale:** Guarantees mobile/touch usability without overlapping the right virtual stick while keeping desktop HUD placement clean.
 
+## 2026-12-11 — Phase 8: Optimization, Packaging, and Deployment
+
+### D020: CI-Enforced `< 8 MiB` Web Bundle Budget & Automated Pages/itch.io Packaging
+- **Choice:** Add `tools/package_itch.py` to generate `dist/helicopter3d_web_itch.zip` at deflate level 9 and fail CI if the compressed bundle reaches 8 MiB, paired with `.github/workflows/pages.yml` (`actions/deploy-pages@v4`) and `-sASSERTIONS=0` in Emscripten release builds.
+- **Rationale:** Keeps total web deliverable at `3.04 MiB` compressed (`4.72 MiB` uncompressed) for fast (<1 s) browser loading while automating both GitHub Pages and itch.io distribution.
+
+
 
 
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [phase-8] - 2026-12-11
+- Locked mobile touch gestures (`touch-action: none`, `user-select: none`) in `web/shell.html` and enabled `-sASSERTIONS=0` for `web-release`.
+- Added `tools/package_itch.py` packaging `dist/` into `dist/helicopter3d_web_itch.zip` (`3.04 MiB` compressed / `4.72 MiB` uncompressed, well below the `8.00 MiB` budget) and wired budget enforcement into `.github/workflows/ci.yml`.
+- Added `.github/workflows/pages.yml` for automated GitHub Pages deployment and updated `README.md` with controls, native/web build steps, itch.io packaging, and deployment instructions.
+- Verified `native-release`, `native-debug`, `web-release`, `ctest` (100% passed), and mobile `844x390` WebGL viewport (`72-135 FPS`, `74` draw calls, `0` errors).
+
 ## [phase-7] - 2026-12-09
 - Completed pixel-crisp 320x180 HUD in `HudOverlay` and `Renderer`: 120 px wrapping `compass.png`, `radar_frame` minimap with rotated heading-up blips, directional `objective_arrow` with distance readout, and always-visible flight telemetry (`ALT`, `V`).
 - Added `AudioSystem` (`miniaudio`) loading `assets/audio/sfx/sfx.json` with post-gesture Web Audio initialization, pitch/volume-modulated engine/rotor/wind/alert loops, group randomization (`mg_shot`, `hit_metal`), and a synthesized 120 BPM chiptune music loop.
