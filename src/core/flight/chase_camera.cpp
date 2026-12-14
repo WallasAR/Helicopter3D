@@ -43,6 +43,12 @@ void ChaseCamera::add_shake(float trauma) {
     }
 }
 
+void ChaseCamera::apply_mouse_delta(float orbit_deg, float pitch_m, float zoom_m) {
+    orbit_offset_deg_ += orbit_deg;
+    height_offset_m_ = std::clamp(height_offset_m_ + pitch_m, 1.2f, 11.0f);
+    zoom_m_ = std::clamp(zoom_m_ + zoom_m, 5.5f, 18.0f);
+}
+
 void ChaseCamera::step(float dt, const HelicopterState& target, float orbit_input,
                        float pitch_input, float zoom_input) {
     prev_pos_ = curr_pos_;

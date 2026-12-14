@@ -948,3 +948,26 @@ TEST_CASE("enemy_loader parses enemies.json and converts teste_01 spawns") {
     REQUIRE(spawns_res.is_ok());
     CHECK(spawns_res.value().size() == 11);
 }
+
+TEST_CASE("CombatSim soft aim-assist gently pulls aim toward targets inside 7.5 deg cone") {
+    h3d::TerrainField terrain;
+    h3d::CombatSim combat;
+    h3d::HelicopterState heli{};
+    heli.pos = glm::vec3(0.0f, 15.0f, 0.0f);
+    heli.yaw_deg = 0.0f;
+
+    // Enemy 4 deg to the right of forward (-Z) at distance 50m
+    h3d::EnemySpawnInput spawn{};
+    spawn.type = h3d::EnemyType::Drone;
+    spawn.pos = glm::vec2(3.5f, -50.0f);
+    spawn.agl_m = 15.0f;
+    combat.reset({spawn}, terrain);
+
+    const glm::vec3 cam_pos(0.0f, 16.0f, 10.0f);
+    const glm::vec3 cam_target(0.0f, 15.0f, -40.0f);
+    const glm::vec3 assisted_dir = combat.compute_crosshair_aim_dir(heli, cam_pos, cam_target, terrain);
+
+    // Without soft aim-assist, X component would be 0. With assist, X pulls positive toward X=3.5.
+    CHECK(assisted_dir.x > 0.02f);
+    CHECK(assisted_dir.z < -0.9f);
+}

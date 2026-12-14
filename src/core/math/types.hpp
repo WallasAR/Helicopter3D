@@ -53,6 +53,7 @@ struct InputState {
     bool fire_primary = false;
     bool fire_secondary = false;
     bool toggle_engine = false;
+    bool toggle_mouse_look = false;
     bool reset_requested = false;
     bool next_map = false;
     int select_map_index = -1;
@@ -71,6 +72,9 @@ struct InputState {
     float cam_orbit = 0.0f;
     float cam_pitch = 0.0f;
     float cam_zoom = 0.0f;
+    float mouse_cam_orbit_deg = 0.0f;
+    float mouse_cam_pitch_m = 0.0f;
+    float mouse_cam_zoom_m = 0.0f;
 };
 
 struct FrameSnapshot {

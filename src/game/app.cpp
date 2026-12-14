@@ -623,17 +623,31 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     }
 
     if (ui_.screen != GameScreen::Playing) {
+        if (platform_.is_mouse_look()) {
+            platform_.set_mouse_look(false);
+        }
         if (!handle_ui_input(input, draw_w, draw_h)) {
             return false;
         }
     } else {
         if (input.pause_pressed) {
+            if (platform_.is_mouse_look()) {
+                platform_.set_mouse_look(false);
+            }
             ui_.pause_cursor = 0;
             ui_.screen = GameScreen::Paused;
             audio_.stop_gameplay_loops();
             audio_.set_paused_mix(true);
             audio_.play_sfx("ui_back");
         } else {
+            if (input.toggle_mouse_look) {
+                platform_.set_mouse_look(!platform_.is_mouse_look());
+            }
+            if (input.mouse_cam_orbit_deg != 0.0f || input.mouse_cam_pitch_m != 0.0f ||
+                input.mouse_cam_zoom_m != 0.0f) {
+                chase_cam_.apply_mouse_delta(input.mouse_cam_orbit_deg, input.mouse_cam_pitch_m,
+                                             input.mouse_cam_zoom_m);
+            }
             if (input.next_map && !available_maps_.empty()) {
                 auto res = load_map_by_index((current_map_index_ + 1) % available_maps_.size());
                 if (res.is_err()) {

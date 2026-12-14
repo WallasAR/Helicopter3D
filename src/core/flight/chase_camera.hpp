@@ -12,6 +12,7 @@ class ChaseCamera {
     void reset(const HelicopterState& target);
     void step(float dt, const HelicopterState& target, float orbit_input, float pitch_input,
               float zoom_input);
+    void apply_mouse_delta(float orbit_deg, float pitch_m, float zoom_m);
 
     void add_shake(float trauma);
 

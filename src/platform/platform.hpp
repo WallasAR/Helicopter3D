@@ -39,6 +39,8 @@ class Platform {
 
     void set_render_scale_cap(int max_scale);
     void set_touch_mode(int touch_mode);
+    void set_mouse_look(bool enabled);
+    bool is_mouse_look() const;
     const TouchControls& touch_controls() const;
     bool should_show_touch_controls() const;
     ma_engine* audio_engine() const;

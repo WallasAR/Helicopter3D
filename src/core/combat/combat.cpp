@@ -267,7 +267,42 @@ glm::vec3 CombatSim::compute_crosshair_aim_dir(const HelicopterState& heli, glm:
 
     const float aim_dist = hit_any ? best_dist : 90.0f;
     const glm::vec3 aim_point = cam_pos + cam_dir * aim_dist;
-    return safe_normalize(aim_point - muzzle, heli_fwd);
+    const glm::vec3 base_dir = safe_normalize(aim_point - muzzle, heli_fwd);
+
+    // 3. Soft aim-assist: gently magnetize MG aim toward closest alive enemy inside a 7.5 deg cone
+    constexpr float kSoftAssistConeDeg = 7.5f;
+    const float min_cos = std::cos(glm::radians(kSoftAssistConeDeg));
+    const float max_range2 = weapons_.missile_range_m * weapons_.missile_range_m;
+    float best_cos = min_cos;
+    glm::vec3 assist_target_center{0.0f};
+    bool has_assist_target = false;
+
+    for (const auto& e : enemies_) {
+        if (!e.active || !e.alive) {
+            continue;
+        }
+        const glm::vec3 center = enemy_center(e);
+        const glm::vec3 to_e = center - cam_pos;
+        const float dist2 = glm::dot(to_e, to_e);
+        if (dist2 < 4.0f || dist2 > max_range2) {
+            continue;
+        }
+        const float c = glm::dot(to_e / std::sqrt(dist2), cam_dir);
+        if (c >= best_cos) {
+            best_cos = c;
+            assist_target_center = center;
+            has_assist_target = true;
+        }
+    }
+
+    if (has_assist_target) {
+        const glm::vec3 target_dir = safe_normalize(assist_target_center - muzzle, base_dir);
+        const float t = std::clamp((best_cos - min_cos) / std::max(1e-4f, 1.0f - min_cos), 0.0f, 1.0f);
+        const float weight = 0.45f + 0.55f * t;
+        return safe_normalize(base_dir + (target_dir - base_dir) * weight, base_dir);
+    }
+
+    return base_dir;
 }
 
 void CombatSim::update_lock_on(float dt, glm::vec3 muzzle_pos, glm::vec3 aim_dir) {

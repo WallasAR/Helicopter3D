@@ -51,6 +51,7 @@ struct Platform::Impl {
     bool idbfs_synced_pending = false;
     int render_scale_cap = 0;
     int touch_mode = 0; // 0 = auto, 1 = always on, 2 = always off
+    bool mouse_look = false;
     TouchControls touch_controls;
     FrameCallback on_frame;
 
@@ -186,6 +187,8 @@ struct Platform::Impl {
                     input.toggle_debug = true;
                 } else if (ev.key.keysym.sym == SDLK_i && ev.key.repeat == 0) {
                     input.toggle_engine = true;
+                } else if (ev.key.keysym.sym == SDLK_c && ev.key.repeat == 0) {
+                    input.toggle_mouse_look = true;
                 } else if ((ev.key.keysym.sym == SDLK_RETURN ||
                             ev.key.keysym.sym == SDLK_KP_ENTER) &&
                            ev.key.repeat == 0) {
@@ -226,6 +229,13 @@ struct Platform::Impl {
                 if (g_active_platform != nullptr && !g_active_platform->is_audio_unlocked()) {
                     g_active_platform->unlock_audio();
                 }
+            } else if (ev.type == SDL_MOUSEMOTION) {
+                if (mouse_look || (ev.motion.state & SDL_BUTTON_RMASK) != 0) {
+                    input.mouse_cam_orbit_deg += static_cast<float>(ev.motion.xrel) * 0.25f;
+                    input.mouse_cam_pitch_m += static_cast<float>(ev.motion.yrel) * 0.025f;
+                }
+            } else if (ev.type == SDL_MOUSEWHEEL) {
+                input.mouse_cam_zoom_m -= static_cast<float>(ev.wheel.y) * 0.9f;
             }
         }
 
@@ -542,6 +552,17 @@ void Platform::set_touch_mode(int touch_mode) {
     if (impl_ != nullptr) {
         impl_->touch_mode = touch_mode;
     }
+}
+
+void Platform::set_mouse_look(bool enabled) {
+    if (impl_ != nullptr && impl_->mouse_look != enabled) {
+        impl_->mouse_look = enabled;
+        SDL_SetRelativeMouseMode(enabled ? SDL_TRUE : SDL_FALSE);
+    }
+}
+
+bool Platform::is_mouse_look() const {
+    return (impl_ != nullptr) ? impl_->mouse_look : false;
 }
 
 const TouchControls& Platform::touch_controls() const {
