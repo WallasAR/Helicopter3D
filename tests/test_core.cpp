@@ -148,10 +148,10 @@ TEST_CASE("load_flight_tuning reads assets/data/tuning.json and rejects missing 
     const std::string valid_path = std::string(H3D_TEST_ASSETS_DIR) + "/data/tuning.json";
     auto res = h3d::load_flight_tuning(valid_path);
     REQUIRE(res.is_ok());
-    CHECK(res.value().max_horiz_speed_mps == doctest::Approx(14.0f));
+    CHECK(res.value().max_horiz_speed_mps == doctest::Approx(21.0f));
     CHECK(res.value().max_pitch_deg == doctest::Approx(20.0f));
     CHECK(res.value().max_roll_deg == doctest::Approx(25.0f));
-    CHECK(res.value().spool_time_s == doctest::Approx(3.0f));
+    CHECK(res.value().spool_time_s == doctest::Approx(2.2f));
 
     auto bad = h3d::load_flight_tuning("nonexistent_tuning.json");
     CHECK(bad.is_err());
