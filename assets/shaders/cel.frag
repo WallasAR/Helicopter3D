@@ -1,6 +1,7 @@
 #version 300 es
 precision mediump float;
 
+in vec3 v_world_pos;
 in vec3 v_normal;
 in vec2 v_uv;
 in vec3 v_color;
@@ -12,6 +13,9 @@ uniform vec3 u_ambient_color;
 uniform vec3 u_fog_color;
 uniform float u_fog_near;
 uniform float u_fog_far;
+uniform vec3 u_cam_pos;
+uniform vec3 u_rim_color;
+uniform float u_rim_strength;
 uniform int u_use_texture;
 uniform sampler2D u_tex;
 
@@ -41,7 +45,11 @@ void main() {
         band = 0.52;
     }
 
-    vec3 lit = base_color * (u_ambient_color + u_light_color * band);
+    vec3 V = normalize(u_cam_pos - v_world_pos);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+    float rim_band = step(0.42, fresnel) * u_rim_strength;
+
+    vec3 lit = base_color * (u_ambient_color + u_light_color * band) + u_rim_color * rim_band;
     float fog_denom = max(u_fog_far - u_fog_near, 0.001);
     float fog_t = clamp((v_fog_dist - u_fog_near) / fog_denom, 0.0, 1.0);
     vec3 final_rgb = mix(lit, u_fog_color, fog_t);

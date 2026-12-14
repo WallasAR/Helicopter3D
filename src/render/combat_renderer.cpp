@@ -190,6 +190,8 @@ void CombatRenderer::draw(const ShaderProgram& cel_shader, const CombatSim& comb
     atlas_tex_.bind(GL_TEXTURE0);
     cel_shader.set_int("u_tex", 0);
     cel_shader.set_int("u_use_texture", 1);
+    cel_shader.set_vec3("u_rim_color", {1.0f, 0.35f, 0.25f});
+    cel_shader.set_float("u_rim_strength", 0.45f);
 
     for (const auto& e : combat.enemies()) {
         if (!e.active || !e.alive) {
@@ -259,6 +261,8 @@ void CombatRenderer::draw(const ShaderProgram& cel_shader, const CombatSim& comb
         missile_mesh_.draw();
         ++out_draw_calls;
     }
+
+    cel_shader.set_float("u_rim_strength", 0.0f);
 }
 
 } // namespace h3d

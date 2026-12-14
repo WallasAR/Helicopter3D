@@ -209,6 +209,8 @@ void HeliModel::draw(const ShaderProgram& cel_shader, const HelicopterState& sta
     atlas_tex_.bind(GL_TEXTURE0);
     cel_shader.set_int("u_tex", 0);
     cel_shader.set_int("u_use_texture", 1);
+    cel_shader.set_vec3("u_rim_color", {0.95f, 0.98f, 1.0f});
+    cel_shader.set_float("u_rim_strength", 0.55f);
 
     cel_shader.set_mat4("u_model", root);
     body_mesh_.draw();
@@ -229,6 +231,8 @@ void HeliModel::draw(const ShaderProgram& cel_shader, const HelicopterState& sta
     cel_shader.set_mat4("u_model", tail_xf);
     tail_rotor_mesh_.draw();
     ++out_draw_calls;
+
+    cel_shader.set_float("u_rim_strength", 0.0f);
 }
 
 } // namespace h3d

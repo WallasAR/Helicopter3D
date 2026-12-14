@@ -280,6 +280,9 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
     cel_shader_.set_vec3("u_fog_color", map.fog_color);
     cel_shader_.set_float("u_fog_near", map.fog_near);
     cel_shader_.set_float("u_fog_far", map.fog_far);
+    cel_shader_.set_vec3("u_cam_pos", camera_.position);
+    cel_shader_.set_vec3("u_rim_color", {0.0f, 0.0f, 0.0f});
+    cel_shader_.set_float("u_rim_strength", 0.0f);
 
     terrain_renderer_.draw(cel_shader_, view, proj, camera_.position, map.fog_far, draws);
     prop_renderer_.draw_3d(cel_shader_, draws);
