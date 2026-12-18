@@ -9,6 +9,7 @@
 #include "game/strings.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace h3d {
@@ -347,6 +348,9 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
             start_active_mission();
             audio_.set_paused_mix(false);
             ui_.screen = GameScreen::Playing;
+            if (!platform_.should_show_touch_controls()) {
+                platform_.set_mouse_look(true);
+            }
         }
     } else if (ui_.screen == GameScreen::Paused) {
         if (input.pause_pressed) {
@@ -579,7 +583,24 @@ void App::step_simulation(const InputState& input) {
     const HelicopterState& st = heli_.state();
     const float ground_y = current_map_.terrain.height_at(st.pos.x, st.pos.z, true);
 
-    heli_.step(dt, input, ground_y);
+    // Helicopter smoothly aligns yaw to FPS mouse crosshair unless pilot steers manually with A/D.
+    InputState heli_in = input;
+    if (heli_.state().engine == EngineState::On || heli_.state().engine == EngineState::Spooling) {
+        if (std::abs(input.yaw_input) > 0.05f) {
+            chase_cam_.apply_mouse_delta(input.yaw_input * heli_.tuning().yaw_rate_deg_s * dt, 0.0f,
+                                         0.0f);
+        } else {
+            float diff = std::fmod(chase_cam_.aim_yaw_deg() - heli_.state().yaw_deg, 360.0f);
+            if (diff > 180.0f) {
+                diff -= 360.0f;
+            } else if (diff < -180.0f) {
+                diff += 360.0f;
+            }
+            heli_in.yaw_input = std::clamp(diff / 18.0f, -1.0f, 1.0f);
+        }
+    }
+
+    heli_.step(dt, heli_in, ground_y);
 
     if (heli_.state().boost_just_activated) {
         audio_.play_sfx("checkpoint");
@@ -735,13 +756,20 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
                 if (picked >= 0) {
                     survivor_.apply_draft_choice(picked, heli_, combat_);
                     audio_.play_sfx("ui_confirm");
+                    if (!platform_.should_show_touch_controls()) {
+                        platform_.set_mouse_look(true);
+                    }
                 }
             } else {
                 if (input.toggle_mouse_look) {
                     platform_.set_mouse_look(!platform_.is_mouse_look());
+                } else if (input.mouse_clicked && !platform_.is_mouse_look() &&
+                           !platform_.should_show_touch_controls()) {
+                    platform_.set_mouse_look(true);
                 }
-                if (input.mouse_cam_orbit_deg != 0.0f || input.mouse_cam_pitch_m != 0.0f ||
-                    input.mouse_cam_zoom_m != 0.0f) {
+                if (!platform_.should_show_touch_controls() &&
+                    (input.mouse_cam_orbit_deg != 0.0f || input.mouse_cam_pitch_m != 0.0f ||
+                     input.mouse_cam_zoom_m != 0.0f)) {
                     chase_cam_.apply_mouse_delta(input.mouse_cam_orbit_deg, input.mouse_cam_pitch_m,
                                                  input.mouse_cam_zoom_m);
                 }

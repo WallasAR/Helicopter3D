@@ -8,32 +8,49 @@ namespace h3d {
 
 namespace {
 
-glm::vec3 desired_cam_pos(const HelicopterState& target, float orbit_offset_deg, float zoom_m,
-                          float height_offset_m) {
-    const float angle_rad = glm::radians(target.yaw_deg + orbit_offset_deg);
-    const glm::vec3 behind(-std::sin(angle_rad), 0.0f, std::cos(angle_rad));
-    return target.pos + behind * zoom_m + glm::vec3(0.0f, height_offset_m, 0.0f);
+float wrap_deg_360(float deg) {
+    deg = std::fmod(deg, 360.0f);
+    if (deg < 0.0f) {
+        deg += 360.0f;
+    }
+    return deg;
 }
 
-glm::vec3 desired_look_pos(const HelicopterState& target) {
-    const float rad = glm::radians(target.yaw_deg);
-    const glm::vec3 ahead(std::sin(rad), 0.0f, -std::cos(rad));
-    return target.pos + ahead * 2.5f + glm::vec3(0.0f, 0.9f, 0.0f);
+glm::vec3 compute_aim_fwd(float yaw_deg, float pitch_deg) {
+    const float y_rad = glm::radians(yaw_deg);
+    const float p_rad = glm::radians(pitch_deg);
+    const float cp = std::cos(p_rad);
+    return {std::sin(y_rad) * cp, std::sin(p_rad), -std::cos(y_rad) * cp};
+}
+
+glm::vec3 desired_anchor(const HelicopterState& target) {
+    return target.pos + glm::vec3(0.0f, 1.85f, 0.0f);
+}
+
+glm::vec3 desired_cam_pos(const HelicopterState& target, float aim_yaw_deg, float aim_pitch_deg,
+                          float zoom_m) {
+    const glm::vec3 fwd = compute_aim_fwd(aim_yaw_deg, aim_pitch_deg);
+    return desired_anchor(target) - fwd * zoom_m;
+}
+
+glm::vec3 desired_look_pos(const HelicopterState& target, float aim_yaw_deg, float aim_pitch_deg) {
+    const glm::vec3 fwd = compute_aim_fwd(aim_yaw_deg, aim_pitch_deg);
+    return desired_anchor(target) + fwd * 32.0f;
 }
 
 } // namespace
 
 void ChaseCamera::reset(const HelicopterState& target) {
-    orbit_offset_deg_ = 0.0f;
-    height_offset_m_ = 3.8f;
+    aim_yaw_deg_ = wrap_deg_360(target.yaw_deg);
+    aim_pitch_deg_ = -10.0f;
     zoom_m_ = 10.5f;
     shake_trauma_ = 0.0f;
     shake_phase_ = 0.0f;
     prev_shake_ = glm::vec3(0.0f);
     curr_shake_ = glm::vec3(0.0f);
-    curr_pos_ = desired_cam_pos(target, orbit_offset_deg_, zoom_m_, height_offset_m_);
+    curr_pos_ = desired_cam_pos(target, aim_yaw_deg_, aim_pitch_deg_, zoom_m_);
     prev_pos_ = curr_pos_;
-    curr_look_ = desired_look_pos(target);
+    curr_look_ = desired_look_pos(target, aim_yaw_deg_, aim_pitch_deg_);
     prev_look_ = curr_look_;
 }
 
@@ -43,9 +60,9 @@ void ChaseCamera::add_shake(float trauma) {
     }
 }
 
-void ChaseCamera::apply_mouse_delta(float orbit_deg, float pitch_m, float zoom_m) {
-    orbit_offset_deg_ += orbit_deg;
-    height_offset_m_ = std::clamp(height_offset_m_ + pitch_m, 1.2f, 11.0f);
+void ChaseCamera::apply_mouse_delta(float orbit_deg, float pitch_deg, float zoom_m) {
+    aim_yaw_deg_ = wrap_deg_360(aim_yaw_deg_ + orbit_deg);
+    aim_pitch_deg_ = std::clamp(aim_pitch_deg_ + pitch_deg, -45.0f, 32.0f);
     zoom_m_ = std::clamp(zoom_m_ + zoom_m, 5.5f, 18.0f);
 }
 
@@ -55,16 +72,15 @@ void ChaseCamera::step(float dt, const HelicopterState& target, float orbit_inpu
     prev_look_ = curr_look_;
     prev_shake_ = curr_shake_;
 
-    orbit_offset_deg_ += orbit_input * 90.0f * dt;
-    height_offset_m_ = std::clamp(height_offset_m_ + pitch_input * 5.0f * dt, 1.2f, 11.0f);
+    aim_yaw_deg_ = wrap_deg_360(aim_yaw_deg_ + orbit_input * 90.0f * dt);
+    aim_pitch_deg_ = std::clamp(aim_pitch_deg_ + pitch_input * 45.0f * dt, -45.0f, 32.0f);
     zoom_m_ = std::clamp(zoom_m_ + zoom_input * 8.0f * dt, 5.5f, 18.0f);
 
-    const glm::vec3 goal_pos =
-        desired_cam_pos(target, orbit_offset_deg_, zoom_m_, height_offset_m_);
-    const glm::vec3 goal_look = desired_look_pos(target);
+    const glm::vec3 goal_pos = desired_cam_pos(target, aim_yaw_deg_, aim_pitch_deg_, zoom_m_);
+    const glm::vec3 goal_look = desired_look_pos(target, aim_yaw_deg_, aim_pitch_deg_);
 
-    const float pos_blend = 1.0f - std::exp(-6.5f * dt);
-    const float look_blend = 1.0f - std::exp(-10.0f * dt);
+    const float pos_blend = 1.0f - std::exp(-14.0f * dt);
+    const float look_blend = 1.0f - std::exp(-22.0f * dt);
 
     curr_pos_ += (goal_pos - curr_pos_) * pos_blend;
     curr_look_ += (goal_look - curr_look_) * look_blend;
@@ -80,6 +96,10 @@ void ChaseCamera::step(float dt, const HelicopterState& target, float orbit_inpu
         shake_trauma_ = 0.0f;
         curr_shake_ = glm::vec3(0.0f);
     }
+}
+
+glm::vec3 ChaseCamera::aim_forward() const {
+    return compute_aim_fwd(aim_yaw_deg_, aim_pitch_deg_);
 }
 
 glm::vec3 ChaseCamera::position(float alpha) const {

@@ -259,10 +259,8 @@ struct Platform::Impl {
                     g_active_platform->unlock_audio();
                 }
             } else if (ev.type == SDL_MOUSEMOTION) {
-                if (mouse_look || (ev.motion.state & SDL_BUTTON_RMASK) != 0) {
-                    input.mouse_cam_orbit_deg += static_cast<float>(ev.motion.xrel) * 0.25f;
-                    input.mouse_cam_pitch_m += static_cast<float>(ev.motion.yrel) * 0.025f;
-                }
+                input.mouse_cam_orbit_deg += static_cast<float>(ev.motion.xrel) * 0.22f;
+                input.mouse_cam_pitch_m -= static_cast<float>(ev.motion.yrel) * 0.18f;
             } else if (ev.type == SDL_MOUSEWHEEL) {
                 input.mouse_cam_zoom_m -= static_cast<float>(ev.wheel.y) * 0.9f;
             }

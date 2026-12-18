@@ -18,7 +18,14 @@ class ChaseCamera {
 
     glm::vec3 position(float alpha) const;
     glm::vec3 look_target(float alpha) const;
+    glm::vec3 aim_forward() const;
 
+    float aim_yaw_deg() const {
+        return aim_yaw_deg_;
+    }
+    float aim_pitch_deg() const {
+        return aim_pitch_deg_;
+    }
     float zoom_distance() const {
         return zoom_m_;
     }
@@ -31,8 +38,8 @@ class ChaseCamera {
     glm::vec3 prev_shake_{0.0f};
     glm::vec3 curr_shake_{0.0f};
 
-    float orbit_offset_deg_ = 0.0f;
-    float height_offset_m_ = 3.8f;
+    float aim_yaw_deg_ = 0.0f;
+    float aim_pitch_deg_ = -10.0f;
     float zoom_m_ = 10.5f;
     float shake_trauma_ = 0.0f;
     float shake_phase_ = 0.0f;

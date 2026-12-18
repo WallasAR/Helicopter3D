@@ -263,7 +263,7 @@ glm::vec3 CombatSim::compute_crosshair_aim_dir(const HelicopterState& heli, glm:
     const glm::vec3 muzzle = heli.pos + heli_fwd * 1.6f + glm::vec3(0.0f, -0.35f, 0.0f);
 
     const glm::vec3 cam_dir = safe_normalize(cam_target - cam_pos, heli_fwd);
-    if (glm::dot(cam_dir, heli_fwd) < 0.35f) {
+    if (glm::dot(cam_dir, heli_fwd) < -0.5f) {
         return safe_normalize(heli_fwd + glm::vec3(0.0f, -0.14f, 0.0f), heli_fwd);
     }
 

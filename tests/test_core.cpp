@@ -1109,3 +1109,23 @@ TEST_CASE("SurvivorDirector escalates waves, triggers level-up draft, and applie
                                   (heli.tuning().ability_cooldown_scale < prev_cd);
     CHECK(any_stat_changed);
 }
+
+TEST_CASE("ChaseCamera FPS aim-anchor rotates camera and look ray directly with mouse deltas") {
+    h3d::HelicopterState heli{};
+    heli.pos = glm::vec3(10.0f, 12.0f, 20.0f);
+    heli.yaw_deg = 0.0f;
+
+    h3d::ChaseCamera cam;
+    cam.reset(heli);
+    CHECK(cam.aim_yaw_deg() == doctest::Approx(0.0f));
+
+    cam.apply_mouse_delta(90.0f, 15.0f, -2.0f);
+    for (int i = 0; i < 60; ++i) {
+        cam.step(h3d::kFixedDt, heli, 0.0f, 0.0f, 0.0f);
+    }
+
+    CHECK(cam.aim_yaw_deg() == doctest::Approx(90.0f));
+    const glm::vec3 view_dir = glm::normalize(cam.look_target(1.0f) - cam.position(1.0f));
+    const glm::vec3 aim_fwd = cam.aim_forward();
+    CHECK(glm::dot(view_dir, aim_fwd) > 0.999f);
+}
