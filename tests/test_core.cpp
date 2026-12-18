@@ -16,6 +16,7 @@
 #include "core/math/viewport.hpp"
 #include "core/meta/profile.hpp"
 #include "core/mission/mission.hpp"
+#include "core/mission/survivor.hpp"
 #include "core/result.hpp"
 #include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
@@ -1054,4 +1055,57 @@ TEST_CASE("EnemyHeli loads, fires missiles every 3rd attack, and is deflected by
         (void)combat.step(h3d::kFixedDt, cin, player, terrain, particles, rng);
     }
     CHECK(combat.player_hp() > 50.0f);
+}
+
+TEST_CASE("SurvivorDirector escalates waves, triggers level-up draft, and applies upgrades") {
+    h3d::TerrainField terrain;
+    h3d::HelicopterSim heli;
+    heli.reset({128.0f, 128.0f}, 0.0f, 0.0f);
+    h3d::CombatSim combat;
+    combat.clear();
+    h3d::Prng rng(42ULL);
+
+    h3d::SurvivorDirector survivor;
+    survivor.reset();
+    CHECK(survivor.wave() == 1);
+    CHECK(survivor.level() == 1);
+    CHECK(!survivor.has_pending_draft());
+
+    // Advance past spawn interval and 20s wave boundary -> wave 2 + EnemyHeli spawn
+    bool saw_wave_advance = false;
+    h3d::CombatStepEvents idle_ev{};
+    for (int i = 0; i < 1260; ++i) {
+        const auto ev = survivor.step(h3d::kFixedDt, heli, combat, idle_ev, terrain, 14.0f, rng);
+        if (ev.wave_advanced_now) {
+            saw_wave_advance = true;
+        }
+    }
+    CHECK(saw_wave_advance);
+    CHECK(survivor.wave() == 2);
+    CHECK(combat.enemies_alive() > 0);
+
+    // Simulate kills hitting XP threshold -> triggers 3-card upgrade draft
+    h3d::CombatStepEvents kill_ev{};
+    kill_ev.enemies_killed_now = 5;
+    const auto lvl_ev = survivor.step(h3d::kFixedDt, heli, combat, kill_ev, terrain, 14.0f, rng);
+    CHECK(lvl_ev.level_up_triggered_now);
+    CHECK(survivor.level() == 2);
+    CHECK(survivor.has_pending_draft());
+
+    const float prev_dmg = combat.weapons().mg_damage;
+    const float prev_rate = combat.weapons().mg_fire_rate_hz;
+    const float prev_hp = combat.weapons().player_max_hp;
+    const int prev_mis = combat.weapons().missile_max_ammo;
+    const float prev_spd = heli.tuning().max_horiz_speed_mps;
+    const float prev_cd = heli.tuning().ability_cooldown_scale;
+
+    survivor.apply_draft_choice(0, heli, combat);
+    CHECK(!survivor.has_pending_draft());
+    const bool any_stat_changed = (combat.weapons().mg_damage > prev_dmg) ||
+                                  (combat.weapons().mg_fire_rate_hz > prev_rate) ||
+                                  (combat.weapons().player_max_hp > prev_hp) ||
+                                  (combat.weapons().missile_max_ammo > prev_mis) ||
+                                  (heli.tuning().max_horiz_speed_mps > prev_spd) ||
+                                  (heli.tuning().ability_cooldown_scale < prev_cd);
+    CHECK(any_stat_changed);
 }

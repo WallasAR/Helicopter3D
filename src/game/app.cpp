@@ -111,13 +111,20 @@ void App::start_active_mission() {
     heli_.reset(current_map_.spawn_pos, current_map_.spawn_yaw_deg, spawn_gy);
     chase_cam_.reset(heli_.state());
     particles_.clear();
-    combat_.reset(current_spawns_, current_map_.terrain);
-    helipads_.reset(current_helipads_);
-    mission_.reset(
-        current_objectives_, current_checkpoints_, current_map_.survivors, current_helipads_,
-        current_map_.terrain,
-        {current_map_.medals.bronze, current_map_.medals.silver, current_map_.medals.gold},
-        static_cast<float>(current_map_.time_limit_s));
+    survivor_.reset();
+    if (ui_.mode == GameMode::Survivor) {
+        combat_.reset({}, current_map_.terrain);
+        helipads_.reset(current_helipads_);
+        mission_.clear();
+    } else {
+        combat_.reset(current_spawns_, current_map_.terrain);
+        helipads_.reset(current_helipads_);
+        mission_.reset(
+            current_objectives_, current_checkpoints_, current_map_.survivors, current_helipads_,
+            current_map_.terrain,
+            {current_map_.medals.bronze, current_map_.medals.silver, current_map_.medals.gold},
+            static_cast<float>(current_map_.time_limit_s));
+    }
 
     last_aim_dir_ = heli_.forward_xz();
     result_delay_s_ = 0.0f;
@@ -141,23 +148,58 @@ void App::save_profile_now() {
 
 void App::finish_mission_to_result() {
     if (!result_recorded_) {
-        const MedalRank medal =
-            (mission_.outcome() == MissionOutcome::Victory) ? mission_.medal() : MedalRank::None;
-        const auto reward = profile_.record_mission_result(
-            current_map_.id, mission_.outcome(), mission_.total_score(), medal,
-            mission_.elapsed_s(), mission_.survivors_rescued());
-        ui_.last_credits_earned = reward.credits_earned;
-        ui_.unlocked_skin_index = reward.new_skin_unlocked ? reward.unlocked_skin_index : -1;
-        result_recorded_ = true;
-        save_profile_now();
+        if (ui_.mode == GameMode::Survivor) {
+            const int earned = std::max(50, combat_.score() / 10 + survivor_.kills() * 5);
+            profile_.credits += earned;
+            profile_.lifetime_score += combat_.score();
+            ui_.last_credits_earned = earned;
+            ui_.unlocked_skin_index = -1;
+            ui_.survivor_wave = survivor_.wave();
+            ui_.survivor_kills = survivor_.kills();
+            ui_.survivor_level = survivor_.level();
+            ui_.survivor_elapsed_s = survivor_.elapsed_s();
+            result_recorded_ = true;
+            save_profile_now();
 
-        audio_.stop_gameplay_loops();
-        audio_.set_paused_mix(true);
-        audio_.play_sfx(mission_.outcome() == MissionOutcome::Victory ? "mission_complete"
-                                                                      : "mission_failed");
+            audio_.stop_gameplay_loops();
+            audio_.set_paused_mix(true);
+            audio_.play_sfx("mission_failed");
+        } else {
+            const MedalRank medal = (mission_.outcome() == MissionOutcome::Victory)
+                                        ? mission_.medal()
+                                        : MedalRank::None;
+            const auto reward = profile_.record_mission_result(
+                current_map_.id, mission_.outcome(), mission_.total_score(), medal,
+                mission_.elapsed_s(), mission_.survivors_rescued());
+            ui_.last_credits_earned = reward.credits_earned;
+            ui_.unlocked_skin_index = reward.new_skin_unlocked ? reward.unlocked_skin_index : -1;
+            result_recorded_ = true;
+            save_profile_now();
+
+            audio_.stop_gameplay_loops();
+            audio_.set_paused_mix(true);
+            audio_.play_sfx(mission_.outcome() == MissionOutcome::Victory ? "mission_complete"
+                                                                          : "mission_failed");
+        }
     }
     ui_.result_cursor = 0;
     ui_.screen = GameScreen::Result;
+}
+
+void App::update_ui_mouse(const InputState& input, int draw_w, int draw_h) {
+    const ViewportRect vp = compute_integer_viewport(
+        draw_w, draw_h, kInternalWidth, kInternalHeight, profile_.settings.render_scale);
+    if (vp.width > 0 && vp.height > 0) {
+        const float lx =
+            static_cast<float>(input.mouse_drawable_x - vp.x) / static_cast<float>(vp.width);
+        const float ly =
+            static_cast<float>(input.mouse_drawable_y - vp.y) / static_cast<float>(vp.height);
+        ui_.ui_mouse_x = lx * static_cast<float>(kInternalWidth);
+        ui_.ui_mouse_y = ly * static_cast<float>(kInternalHeight);
+        ui_.ui_mouse_active = (lx >= 0.0f && lx <= 1.0f && ly >= 0.0f && ly <= 1.0f);
+    } else {
+        ui_.ui_mouse_active = false;
+    }
 }
 
 void App::cycle_unlocked_skin(int delta) {
@@ -174,19 +216,7 @@ void App::cycle_unlocked_skin(int delta) {
 }
 
 bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
-    const ViewportRect vp = compute_integer_viewport(
-        draw_w, draw_h, kInternalWidth, kInternalHeight, profile_.settings.render_scale);
-    if (vp.width > 0 && vp.height > 0) {
-        const float lx =
-            static_cast<float>(input.mouse_drawable_x - vp.x) / static_cast<float>(vp.width);
-        const float ly =
-            static_cast<float>(input.mouse_drawable_y - vp.y) / static_cast<float>(vp.height);
-        ui_.ui_mouse_x = lx * static_cast<float>(kInternalWidth);
-        ui_.ui_mouse_y = ly * static_cast<float>(kInternalHeight);
-        ui_.ui_mouse_active = (lx >= 0.0f && lx <= 1.0f && ly >= 0.0f && ly <= 1.0f);
-    } else {
-        ui_.ui_mouse_active = false;
-    }
+    update_ui_mouse(input, draw_w, draw_h);
 
     if (ui_.screen == GameScreen::Menu) {
         if (input.pause_pressed) {
@@ -195,16 +225,16 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
 #endif
         }
         if (input.menu_up) {
-            ui_.menu_cursor = (ui_.menu_cursor + 3) % 4;
+            ui_.menu_cursor = (ui_.menu_cursor + 4) % 5;
             audio_.play_sfx("ui_move");
         } else if (input.menu_down) {
-            ui_.menu_cursor = (ui_.menu_cursor + 1) % 4;
+            ui_.menu_cursor = (ui_.menu_cursor + 1) % 5;
             audio_.play_sfx("ui_move");
         }
 
         int activate = input.menu_confirm ? ui_.menu_cursor : -1;
         if (input.mouse_clicked && ui_.ui_mouse_active) {
-            for (int i = 0; i < 4; ++i) {
+            for (int i = 0; i < 5; ++i) {
                 if (MenuRenderer::main_menu_button(i).contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
                     ui_.menu_cursor = i;
                     activate = i;
@@ -212,15 +242,20 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
                 }
             }
         }
-        if (activate == 0 || activate == 1) {
+        if (activate == 0 || activate == 2) {
+            ui_.mode = GameMode::Mission;
             audio_.play_sfx("ui_confirm");
             ui_.screen = GameScreen::MapSelect;
-        } else if (activate == 2) {
+        } else if (activate == 1) {
+            ui_.mode = GameMode::Survivor;
+            audio_.play_sfx("ui_confirm");
+            ui_.screen = GameScreen::MapSelect;
+        } else if (activate == 3) {
             audio_.play_sfx("ui_confirm");
             ui_.settings_return_screen = GameScreen::Menu;
             ui_.settings_cursor = 0;
             ui_.screen = GameScreen::Settings;
-        } else if (activate == 3) {
+        } else if (activate == 4) {
 #ifndef __EMSCRIPTEN__
             return false;
 #endif
@@ -530,6 +565,11 @@ void App::step_simulation(const InputState& input) {
         return;
     }
 
+    if (ui_.screen == GameScreen::Playing && ui_.mode == GameMode::Survivor &&
+        survivor_.has_pending_draft()) {
+        return;
+    }
+
     if (ui_.screen != GameScreen::Playing) {
         chase_cam_.step(dt, heli_.state(), 0.22f, 0.0f, 0.0f);
         particles_.step(dt);
@@ -584,23 +624,42 @@ void App::step_simulation(const InputState& input) {
         chase_cam_.add_shake(0.35f);
     }
 
-    const auto mission_ev = mission_.step(dt, heli_.state(), combat_, combat_ev, pad_ev);
-    if (mission_ev.checkpoint_passed_now) {
-        audio_.play_sfx("checkpoint");
-    }
-    if (mission_ev.survivor_rescued_now) {
-        audio_.play_sfx("rescue_pickup");
-    }
-    if (mission_ev.objective_completed_now) {
-        audio_.play_sfx("objective_complete");
-    }
+    if (ui_.mode == GameMode::Survivor) {
+        const auto surv_ev = survivor_.step(dt, heli_, combat_, combat_ev, current_map_.terrain,
+                                            current_map_.soft_margin_m, rng_);
+        if (surv_ev.wave_advanced_now) {
+            audio_.play_sfx("objective_complete");
+        }
+        if (surv_ev.level_up_triggered_now) {
+            audio_.play_sfx("checkpoint");
+        }
+        audio_.update_gameplay(heli_.state(), combat_, combat_ev, pad_ev, mission_, true, rng_);
 
-    audio_.update_gameplay(heli_.state(), combat_, combat_ev, pad_ev, mission_, true, rng_);
+        if (combat_.player_hp() <= 0.0f || heli_.state().engine == EngineState::Crashed) {
+            result_delay_s_ += dt;
+            if (result_delay_s_ >= 1.5f) {
+                finish_mission_to_result();
+            }
+        }
+    } else {
+        const auto mission_ev = mission_.step(dt, heli_.state(), combat_, combat_ev, pad_ev);
+        if (mission_ev.checkpoint_passed_now) {
+            audio_.play_sfx("checkpoint");
+        }
+        if (mission_ev.survivor_rescued_now) {
+            audio_.play_sfx("rescue_pickup");
+        }
+        if (mission_ev.objective_completed_now) {
+            audio_.play_sfx("objective_complete");
+        }
 
-    if (mission_.outcome() != MissionOutcome::Active) {
-        result_delay_s_ += dt;
-        if (result_delay_s_ >= 1.5f) {
-            finish_mission_to_result();
+        audio_.update_gameplay(heli_.state(), combat_, combat_ev, pad_ev, mission_, true, rng_);
+
+        if (mission_.outcome() != MissionOutcome::Active) {
+            result_delay_s_ += dt;
+            if (result_delay_s_ >= 1.5f) {
+                finish_mission_to_result();
+            }
         }
     }
 
@@ -656,41 +715,71 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
             audio_.set_paused_mix(true);
             audio_.play_sfx("ui_back");
         } else {
-            if (input.toggle_mouse_look) {
-                platform_.set_mouse_look(!platform_.is_mouse_look());
-            }
-            if (input.mouse_cam_orbit_deg != 0.0f || input.mouse_cam_pitch_m != 0.0f ||
-                input.mouse_cam_zoom_m != 0.0f) {
-                chase_cam_.apply_mouse_delta(input.mouse_cam_orbit_deg, input.mouse_cam_pitch_m,
-                                             input.mouse_cam_zoom_m);
-            }
-            if (input.next_map && !available_maps_.empty()) {
-                auto res = load_map_by_index((current_map_index_ + 1) % available_maps_.size());
-                if (res.is_err()) {
-                    std::fprintf(stderr, "Map switch error: %s\n", res.error().message.c_str());
+            if (ui_.mode == GameMode::Survivor && survivor_.has_pending_draft()) {
+                if (platform_.is_mouse_look()) {
+                    platform_.set_mouse_look(false);
                 }
-            } else if (input.select_map_index >= 0 &&
-                       static_cast<std::size_t>(input.select_map_index) < available_maps_.size()) {
-                auto res = load_map_by_index(static_cast<std::size_t>(input.select_map_index));
-                if (res.is_err()) {
-                    std::fprintf(stderr, "Map switch error: %s\n", res.error().message.c_str());
+                update_ui_mouse(input, draw_w, draw_h);
+                int picked = (input.select_map_index >= 0 && input.select_map_index < 3)
+                                 ? input.select_map_index
+                                 : -1;
+                if (picked < 0 && input.mouse_clicked && ui_.ui_mouse_active) {
+                    for (int c = 0; c < 3; ++c) {
+                        if (MenuRenderer::survivor_draft_card_rect(c).contains(ui_.ui_mouse_x,
+                                                                               ui_.ui_mouse_y)) {
+                            picked = c;
+                            break;
+                        }
+                    }
                 }
-            }
+                if (picked >= 0) {
+                    survivor_.apply_draft_choice(picked, heli_, combat_);
+                    audio_.play_sfx("ui_confirm");
+                }
+            } else {
+                if (input.toggle_mouse_look) {
+                    platform_.set_mouse_look(!platform_.is_mouse_look());
+                }
+                if (input.mouse_cam_orbit_deg != 0.0f || input.mouse_cam_pitch_m != 0.0f ||
+                    input.mouse_cam_zoom_m != 0.0f) {
+                    chase_cam_.apply_mouse_delta(input.mouse_cam_orbit_deg, input.mouse_cam_pitch_m,
+                                                 input.mouse_cam_zoom_m);
+                }
+                if (ui_.mode == GameMode::Mission) {
+                    if (input.next_map && !available_maps_.empty()) {
+                        auto res =
+                            load_map_by_index((current_map_index_ + 1) % available_maps_.size());
+                        if (res.is_err()) {
+                            std::fprintf(stderr, "Map switch error: %s\n",
+                                         res.error().message.c_str());
+                        }
+                    } else if (input.select_map_index >= 0 &&
+                               static_cast<std::size_t>(input.select_map_index) <
+                                   available_maps_.size()) {
+                        auto res =
+                            load_map_by_index(static_cast<std::size_t>(input.select_map_index));
+                        if (res.is_err()) {
+                            std::fprintf(stderr, "Map switch error: %s\n",
+                                         res.error().message.c_str());
+                        }
+                    }
+                }
 
-            if (input.toggle_engine) {
-                pending_toggle_engine_ = true;
-            }
-            if (input.reset_requested) {
-                pending_reset_ = true;
-            }
-            if (input.fire_secondary) {
-                pending_fire_secondary_ = true;
-            }
-            if (input.activate_boost) {
-                pending_activate_boost_ = true;
-            }
-            if (input.deploy_flares) {
-                pending_deploy_flares_ = true;
+                if (input.toggle_engine) {
+                    pending_toggle_engine_ = true;
+                }
+                if (input.reset_requested) {
+                    pending_reset_ = true;
+                }
+                if (input.fire_secondary) {
+                    pending_fire_secondary_ = true;
+                }
+                if (input.activate_boost) {
+                    pending_activate_boost_ = true;
+                }
+                if (input.deploy_flares) {
+                    pending_deploy_flares_ = true;
+                }
             }
         }
     }
@@ -734,7 +823,8 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     snap.particles = &particles_;
     snap.combat = &combat_;
     snap.helipads = &helipads_;
-    snap.mission = &mission_;
+    snap.mission = (ui_.mode == GameMode::Survivor) ? nullptr : &mission_;
+    snap.survivor = (ui_.mode == GameMode::Survivor) ? &survivor_ : nullptr;
     snap.profile = &profile_;
     snap.map = &current_map_;
     snap.ui = ui_;

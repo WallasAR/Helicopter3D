@@ -20,6 +20,7 @@ inline constexpr const char* kPadServicing = "HELIPAD: REABASTECENDO";
 inline constexpr const char* kPadReady = "HELIPAD: PRONTO!";
 
 inline constexpr const char* kMenuPlay = "JOGAR MISSAO";
+inline constexpr const char* kMenuSurvivor = "MODO SURVIVOR";
 inline constexpr const char* kMenuWorkshop = "OFICINA / SKINS";
 inline constexpr const char* kMenuSettings = "CONFIGURACOES";
 inline constexpr const char* kMenuQuit = "SAIR";
@@ -27,6 +28,7 @@ inline constexpr const char* kMenuHint = "SETAS/MOUSE: NAVEGAR  ENTER: OK";
 inline constexpr const char* kMapSelectTitle = "MAPAS E OFICINA";
 inline constexpr const char* kResultVictory = "MISSAO CUMPRIDA!";
 inline constexpr const char* kResultDefeat = "MISSAO FRACASSADA";
+inline constexpr const char* kResultSurvivorEnd = "FIM DE SOBREVIVENCIA";
 inline constexpr const char* kPausedTitle = "JOGO PAUSADO";
 inline constexpr const char* kSettingsTitle = "CONFIGURACOES";
 

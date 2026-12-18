@@ -71,6 +71,7 @@ class MenuRenderer {
     static UiRect settings_row_rect(int idx);
     static UiRect settings_back_rect();
     static UiRect result_button_rect(int idx);
+    static UiRect survivor_draft_card_rect(int idx);
 
   private:
     void push_quad(std::vector<UiVertex>& dst, std::size_t& count, float x, float y, float w,

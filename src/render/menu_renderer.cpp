@@ -64,7 +64,7 @@ const char* map_short_title(const std::string& id) {
 } // namespace
 
 UiRect MenuRenderer::main_menu_button(int idx) {
-    return {96.0f, 82.0f + static_cast<float>(idx) * 21.0f, 128.0f, 18.0f};
+    return {96.0f, 68.0f + static_cast<float>(idx) * 19.0f, 128.0f, 16.0f};
 }
 
 UiRect MenuRenderer::map_card_rect(int idx) {
@@ -114,6 +114,11 @@ UiRect MenuRenderer::settings_back_rect() {
 UiRect MenuRenderer::result_button_rect(int idx) {
     const float bx = 18.0f + static_cast<float>(idx) * 96.0f;
     return {bx, 144.0f, 90.0f, 20.0f};
+}
+
+UiRect MenuRenderer::survivor_draft_card_rect(int idx) {
+    const float cx = 14.0f + static_cast<float>(idx) * 98.0f;
+    return {cx, 54.0f, 94.0f, 76.0f};
 }
 
 MenuRenderer::~MenuRenderer() {
@@ -304,9 +309,9 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                       glm::vec4(1.0f));
         }
 
-        const char* labels[4] = {strings::kMenuPlay, strings::kMenuWorkshop, strings::kMenuSettings,
-                                 strings::kMenuQuit};
-        for (int i = 0; i < 4; ++i) {
+        const char* labels[5] = {strings::kMenuPlay, strings::kMenuSurvivor, strings::kMenuWorkshop,
+                                 strings::kMenuSettings, strings::kMenuQuit};
+        for (int i = 0; i < 5; ++i) {
             const UiRect r = main_menu_button(i);
             const bool hov = (ui.menu_cursor == i) ||
                              (ui.ui_mouse_active && r.contains(ui.ui_mouse_x, ui.ui_mouse_y));
@@ -316,7 +321,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                 ++len;
             }
             const float tx = r.x + (r.w - static_cast<float>(len * 6)) * 0.5f;
-            font.draw_text(tx, r.y + 4.0f, labels[i],
+            font.draw_text(tx, r.y + 3.0f, labels[i],
                            hov ? glm::vec4(1.00f, 0.88f, 0.35f, 1.0f)
                                : glm::vec4(0.95f, 0.96f, 0.98f, 1.0f));
         }
@@ -324,7 +329,11 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
     } else if (ui.screen == GameScreen::MapSelect) {
         font.draw_rect(0.0f, 0.0f, static_cast<float>(screen_w), 18.0f,
                        {0.06f, 0.08f, 0.14f, 0.92f});
-        font.draw_text(8.0f, 4.0f, strings::kMapSelectTitle, {1.00f, 0.85f, 0.29f, 1.0f});
+        font.draw_text(8.0f, 4.0f,
+                       (ui.mode == GameMode::Survivor) ? "ARENA SURVIVOR"
+                                                       : strings::kMapSelectTitle,
+                       (ui.mode == GameMode::Survivor) ? glm::vec4(1.00f, 0.52f, 0.35f, 1.0f)
+                                                       : glm::vec4(1.00f, 0.85f, 0.29f, 1.0f));
         char cred_buf[32];
         std::snprintf(cred_buf, sizeof(cred_buf), "CREDITOS:%d", profile.credits);
         font.draw_text(224.0f, 4.0f, cred_buf, {0.56f, 0.92f, 0.52f, 1.0f});
@@ -419,39 +428,54 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
             push_9slice(hud_verts_, hud_vert_count_, 16.0f, 12.0f, 288.0f, 156.0f, *panel_rect,
                         hud_atlas_, 6, glm::vec4(1.0f));
         }
-        font.draw_text(26.0f, 20.0f, "BRIEFING DA MISSAO:", {1.00f, 0.85f, 0.29f, 1.0f});
-        font.draw_text(26.0f, 32.0f, map_short_title(current_map.id), {0.56f, 0.88f, 0.96f, 1.0f});
+        if (ui.mode == GameMode::Survivor) {
+            font.draw_text(26.0f, 20.0f, "MODO SURVIVOR (ONDAS):", {1.00f, 0.52f, 0.35f, 1.0f});
+            font.draw_text(26.0f, 32.0f, map_short_title(current_map.id),
+                           {0.56f, 0.88f, 0.96f, 1.0f});
+            font.draw_text(26.0f, 50.0f, "- SOBREVIVA AS ONDAS INFINITAS DE INIMIGOS",
+                           {0.95f, 0.95f, 0.95f, 1.0f});
+            font.draw_text(26.0f, 64.0f, "- ABATES DAO XP PARA MELHORIAS [1/2/3]",
+                           {1.00f, 0.90f, 0.45f, 1.0f});
+            font.draw_text(26.0f, 78.0f, "- ONDA 2+: HELICOPTEROS INIMIGOS COM MISSEIS",
+                           {1.00f, 0.62f, 0.48f, 1.0f});
+            font.draw_text(26.0f, 92.0f, "- USE [B] BOOST E [F] FLARES PARA DESVIAR",
+                           {0.56f, 0.92f, 0.62f, 1.0f});
+        } else {
+            font.draw_text(26.0f, 20.0f, "BRIEFING DA MISSAO:", {1.00f, 0.85f, 0.29f, 1.0f});
+            font.draw_text(26.0f, 32.0f, map_short_title(current_map.id),
+                           {0.56f, 0.88f, 0.96f, 1.0f});
 
-        font.draw_text(26.0f, 48.0f, "OBJETIVOS:", {0.95f, 0.95f, 0.95f, 1.0f});
-        const std::size_t max_lines = std::min<std::size_t>(4, mission.objective_count());
-        for (std::size_t i = 0; i < max_lines; ++i) {
-            const ObjectiveState& obj = mission.objectives()[i];
-            char line[48];
-            const char* tag = obj.required ? "[OBR]" : "[OPC]";
-            if (obj.kind == ObjectiveKind::Destroy) {
-                std::snprintf(line, sizeof(line), "%s DESTRUIR %d TANQUES AA", tag,
-                              obj.target_count);
-            } else if (obj.kind == ObjectiveKind::Land) {
-                std::snprintf(line, sizeof(line), "%s POUSAR NO HELIPONTO ALVO", tag);
-            } else if (obj.kind == ObjectiveKind::Checkpoints) {
-                std::snprintf(line, sizeof(line), "%s PASSAR %d ANEIS (CORRIDA)", tag,
-                              obj.target_count);
-            } else if (obj.kind == ObjectiveKind::Rescue) {
-                std::snprintf(line, sizeof(line), "%s RESGATAR %d SOBREVIVENTES", tag,
-                              obj.target_count);
-            } else {
-                std::snprintf(line, sizeof(line), "%s ENTREGAR NO PAD", tag);
+            font.draw_text(26.0f, 48.0f, "OBJETIVOS:", {0.95f, 0.95f, 0.95f, 1.0f});
+            const std::size_t max_lines = std::min<std::size_t>(4, mission.objective_count());
+            for (std::size_t i = 0; i < max_lines; ++i) {
+                const ObjectiveState& obj = mission.objectives()[i];
+                char line[48];
+                const char* tag = obj.required ? "[OBR]" : "[OPC]";
+                if (obj.kind == ObjectiveKind::Destroy) {
+                    std::snprintf(line, sizeof(line), "%s DESTRUIR %d TANQUES AA", tag,
+                                  obj.target_count);
+                } else if (obj.kind == ObjectiveKind::Land) {
+                    std::snprintf(line, sizeof(line), "%s POUSAR NO HELIPONTO ALVO", tag);
+                } else if (obj.kind == ObjectiveKind::Checkpoints) {
+                    std::snprintf(line, sizeof(line), "%s PASSAR %d ANEIS (CORRIDA)", tag,
+                                  obj.target_count);
+                } else if (obj.kind == ObjectiveKind::Rescue) {
+                    std::snprintf(line, sizeof(line), "%s RESGATAR %d SOBREVIVENTES", tag,
+                                  obj.target_count);
+                } else {
+                    std::snprintf(line, sizeof(line), "%s ENTREGAR NO PAD", tag);
+                }
+                font.draw_text(28.0f, 60.0f + static_cast<float>(i) * 12.0f, line,
+                               obj.required ? glm::vec4(1.0f, 0.92f, 0.65f, 1.0f)
+                                            : glm::vec4(0.75f, 0.85f, 0.92f, 1.0f));
             }
-            font.draw_text(28.0f, 60.0f + static_cast<float>(i) * 12.0f, line,
-                           obj.required ? glm::vec4(1.0f, 0.92f, 0.65f, 1.0f)
-                                        : glm::vec4(0.75f, 0.85f, 0.92f, 1.0f));
-        }
 
-        char med_line[56];
-        std::snprintf(med_line, sizeof(med_line), "OURO:%d  PRATA:%d  BRONZE:%d",
-                      current_map.medals.gold, current_map.medals.silver,
-                      current_map.medals.bronze);
-        font.draw_text(26.0f, 114.0f, med_line, {0.95f, 0.82f, 0.35f, 1.0f});
+            char med_line[56];
+            std::snprintf(med_line, sizeof(med_line), "OURO:%d  PRATA:%d  BRONZE:%d",
+                          current_map.medals.gold, current_map.medals.silver,
+                          current_map.medals.bronze);
+            font.draw_text(26.0f, 114.0f, med_line, {0.95f, 0.82f, 0.35f, 1.0f});
+        }
 
         const UiRect bback = briefing_back_rect();
         const UiRect bgo = briefing_go_rect();
@@ -530,41 +554,60 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                         hud_atlas_, 6, glm::vec4(1.0f));
         }
 
-        const bool won = (mission.outcome() == MissionOutcome::Victory);
-        font.draw_text(88.0f, 24.0f, won ? strings::kResultVictory : strings::kResultDefeat,
-                       won ? glm::vec4(0.45f, 1.00f, 0.52f, 1.0f)
-                           : glm::vec4(1.00f, 0.35f, 0.30f, 1.0f));
+        if (ui.mode == GameMode::Survivor) {
+            font.draw_text(82.0f, 24.0f, strings::kResultSurvivorEnd, {1.00f, 0.62f, 0.35f, 1.0f});
+            const int tot_s = static_cast<int>(ui.survivor_elapsed_s);
+            char l1[48];
+            char l2[48];
+            char l3[48];
+            char l4[48];
+            std::snprintf(l1, sizeof(l1), "ONDA ALCANCADA: %d  (NIVEL %d)", ui.survivor_wave,
+                          ui.survivor_level);
+            std::snprintf(l2, sizeof(l2), "INIMIGOS ABATIDOS: %d", ui.survivor_kills);
+            std::snprintf(l3, sizeof(l3), "TEMPO SOBREVIVIDO: %02d:%02d", tot_s / 60, tot_s % 60);
+            std::snprintf(l4, sizeof(l4), "CREDITOS GANHOS: +%d", ui.last_credits_earned);
+            font.draw_text(28.0f, 48.0f, l1, {1.00f, 0.88f, 0.32f, 1.0f});
+            font.draw_text(28.0f, 62.0f, l2, {0.95f, 0.95f, 0.95f, 1.0f});
+            font.draw_text(28.0f, 76.0f, l3, {0.65f, 0.82f, 0.95f, 1.0f});
+            font.draw_text(28.0f, 90.0f, l4, {0.52f, 0.96f, 0.56f, 1.0f});
+        } else {
+            const bool won = (mission.outcome() == MissionOutcome::Victory);
+            font.draw_text(88.0f, 24.0f, won ? strings::kResultVictory : strings::kResultDefeat,
+                           won ? glm::vec4(0.45f, 1.00f, 0.52f, 1.0f)
+                               : glm::vec4(1.00f, 0.35f, 0.30f, 1.0f));
 
-        const MedalRank medal = won ? mission.medal() : MedalRank::None;
-        if (const char* mname = medal_sprite_name(medal)) {
-            if (const AtlasRect* mr = hud_atlas_.find_rect(mname)) {
-                push_quad(hud_verts_, hud_vert_count_, 256.0f, 22.0f,
-                          static_cast<float>(mr->w) * 1.5f, static_cast<float>(mr->h) * 1.5f,
-                          hud_atlas_.uv_rect(*mr), glm::vec4(1.0f));
+            const MedalRank medal = won ? mission.medal() : MedalRank::None;
+            if (const char* mname = medal_sprite_name(medal)) {
+                if (const AtlasRect* mr = hud_atlas_.find_rect(mname)) {
+                    push_quad(hud_verts_, hud_vert_count_, 256.0f, 22.0f,
+                              static_cast<float>(mr->w) * 1.5f, static_cast<float>(mr->h) * 1.5f,
+                              hud_atlas_.uv_rect(*mr), glm::vec4(1.0f));
+                }
             }
-        }
 
-        char l1[48];
-        char l2[48];
-        char l3[48];
-        char l4[48];
-        std::snprintf(l1, sizeof(l1), "PONTUACAO TOTAL: %d", mission.total_score());
-        std::snprintf(l2, sizeof(l2), "MEDALHA: %s", medal_label(medal));
-        std::snprintf(l3, sizeof(l3), "CREDITOS GANHOS: +%d", ui.last_credits_earned);
-        std::snprintf(l4, sizeof(l4), "ANEIS:%d/%d  RESGATES:%d/%d", mission.checkpoints_passed(),
-                      static_cast<int>(mission.checkpoint_count()), mission.survivors_rescued(),
-                      static_cast<int>(mission.survivor_count()));
+            char l1[48];
+            char l2[48];
+            char l3[48];
+            char l4[48];
+            std::snprintf(l1, sizeof(l1), "PONTUACAO TOTAL: %d", mission.total_score());
+            std::snprintf(l2, sizeof(l2), "MEDALHA: %s", medal_label(medal));
+            std::snprintf(l3, sizeof(l3), "CREDITOS GANHOS: +%d", ui.last_credits_earned);
+            std::snprintf(l4, sizeof(l4), "ANEIS:%d/%d  RESGATES:%d/%d",
+                          mission.checkpoints_passed(),
+                          static_cast<int>(mission.checkpoint_count()), mission.survivors_rescued(),
+                          static_cast<int>(mission.survivor_count()));
 
-        font.draw_text(28.0f, 48.0f, l1, {1.00f, 0.88f, 0.32f, 1.0f});
-        font.draw_text(28.0f, 62.0f, l2, {0.95f, 0.95f, 0.95f, 1.0f});
-        font.draw_text(28.0f, 76.0f, l3, {0.52f, 0.96f, 0.56f, 1.0f});
-        font.draw_text(28.0f, 90.0f, l4, {0.65f, 0.82f, 0.95f, 1.0f});
+            font.draw_text(28.0f, 48.0f, l1, {1.00f, 0.88f, 0.32f, 1.0f});
+            font.draw_text(28.0f, 62.0f, l2, {0.95f, 0.95f, 0.95f, 1.0f});
+            font.draw_text(28.0f, 76.0f, l3, {0.52f, 0.96f, 0.56f, 1.0f});
+            font.draw_text(28.0f, 90.0f, l4, {0.65f, 0.82f, 0.95f, 1.0f});
 
-        if (ui.unlocked_skin_index >= 0) {
-            char sk_buf[48];
-            std::snprintf(sk_buf, sizeof(sk_buf), "NOVA SKIN: %s!",
-                          skin_label(ui.unlocked_skin_index));
-            font.draw_text(28.0f, 110.0f, sk_buf, {1.00f, 0.85f, 0.25f, 1.0f});
+            if (ui.unlocked_skin_index >= 0) {
+                char sk_buf[48];
+                std::snprintf(sk_buf, sizeof(sk_buf), "NOVA SKIN: %s!",
+                              skin_label(ui.unlocked_skin_index));
+                font.draw_text(28.0f, 110.0f, sk_buf, {1.00f, 0.85f, 0.25f, 1.0f});
+            }
         }
 
         const char* rlabels[3] = {"REPETIR", "OFICINA", "MENU"};

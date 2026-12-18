@@ -4,6 +4,7 @@
 #include "core/math/viewport.hpp"
 #include "core/meta/profile.hpp"
 #include "core/mission/mission.hpp"
+#include "core/mission/survivor.hpp"
 #include "core/world/helipad.hpp"
 #include "game/strings.hpp"
 
@@ -341,59 +342,77 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
             debug_font_.draw_text(6.0f, 6.0f, fbuf, {0.56f, 0.82f, 0.94f, 1.0f});
         }
         if (snapshot.combat != nullptr) {
-            const int score = (snapshot.mission != nullptr) ? snapshot.mission->total_score()
-                                                            : snapshot.combat->score();
-            const int combo =
-                (snapshot.mission != nullptr) ? snapshot.mission->combo_multiplier() : 1;
-            const int rem_s = (snapshot.mission != nullptr)
-                                  ? static_cast<int>(std::ceil(snapshot.mission->remaining_s()))
-                                  : 0;
-            const int mm = rem_s / 60;
-            const int ss = rem_s % 60;
-
-            char combat_line1[40];
-            char combat_line2[40];
-            char combat_line3[40];
-            std::snprintf(combat_line1, sizeof(combat_line1), "ALV:%2d/%2d %02d:%02d",
-                          snapshot.combat->enemies_alive(), snapshot.combat->enemies_total(), mm,
-                          ss);
-            if (combo > 1) {
-                std::snprintf(combat_line2, sizeof(combat_line2), "PTS:%5d  x%d", score, combo);
+            if (snapshot.ui.mode == GameMode::Survivor && snapshot.survivor != nullptr) {
+                const auto& sv = *snapshot.survivor;
+                const int el_s = static_cast<int>(sv.elapsed_s());
+                char s1[40];
+                char s2[40];
+                char s3[40];
+                std::snprintf(s1, sizeof(s1), "ONDA:%2d  %02d:%02d", sv.wave(), el_s / 60,
+                              el_s % 60);
+                std::snprintf(s2, sizeof(s2), "ABT:%3d NV:%2d", sv.kills(), sv.level());
+                std::snprintf(s3, sizeof(s3), "XP:%2d/%2d P:%d", sv.xp(), sv.xp_to_next(),
+                              snapshot.combat->score());
+                debug_font_.draw_rect(222.0f, 4.0f, 94.0f, 34.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+                debug_font_.draw_text(226.0f, 6.0f, s1, {1.00f, 0.56f, 0.42f, 1.0f});
+                debug_font_.draw_text(226.0f, 16.0f, s2, {0.56f, 0.92f, 0.62f, 1.0f});
+                debug_font_.draw_text(226.0f, 26.0f, s3, {1.00f, 0.85f, 0.29f, 1.0f});
             } else {
-                std::snprintf(combat_line2, sizeof(combat_line2), "PTS:%5d", score);
-            }
-            debug_font_.draw_rect(222.0f, 4.0f, 94.0f, 34.0f, {0.06f, 0.07f, 0.13f, 0.80f});
-            debug_font_.draw_text(226.0f, 6.0f, combat_line1, {1.00f, 0.56f, 0.42f, 1.0f});
-            debug_font_.draw_text(226.0f, 16.0f, combat_line2, {1.00f, 0.85f, 0.29f, 1.0f});
+                const int score = (snapshot.mission != nullptr) ? snapshot.mission->total_score()
+                                                                : snapshot.combat->score();
+                const int combo =
+                    (snapshot.mission != nullptr) ? snapshot.mission->combo_multiplier() : 1;
+                const int rem_s = (snapshot.mission != nullptr)
+                                      ? static_cast<int>(std::ceil(snapshot.mission->remaining_s()))
+                                      : 0;
+                const int mm = rem_s / 60;
+                const int ss = rem_s % 60;
 
-            if (snapshot.mission != nullptr) {
-                if (const ObjectiveState* obj = snapshot.mission->primary_active_objective()) {
-                    if (obj->kind == ObjectiveKind::Destroy) {
-                        std::snprintf(combat_line3, sizeof(combat_line3), "AA:%d/%d",
-                                      obj->current_count, obj->target_count);
-                    } else if (obj->kind == ObjectiveKind::Land) {
-                        std::snprintf(combat_line3, sizeof(combat_line3), "POUSAR PAD");
-                    } else if (obj->kind == ObjectiveKind::Checkpoints) {
-                        std::snprintf(combat_line3, sizeof(combat_line3), "ANEIS:%d/%d",
-                                      obj->current_count, obj->target_count);
-                    } else if (obj->kind == ObjectiveKind::Rescue) {
-                        std::snprintf(combat_line3, sizeof(combat_line3), "RESG:%d/%d",
-                                      obj->current_count, obj->target_count);
-                    } else {
-                        std::snprintf(combat_line3, sizeof(combat_line3), "ENTREGAR");
-                    }
-                    debug_font_.draw_text(226.0f, 26.0f, combat_line3, {0.56f, 0.92f, 0.62f, 1.0f});
+                char combat_line1[40];
+                char combat_line2[40];
+                char combat_line3[40];
+                std::snprintf(combat_line1, sizeof(combat_line1), "ALV:%2d/%2d %02d:%02d",
+                              snapshot.combat->enemies_alive(), snapshot.combat->enemies_total(),
+                              mm, ss);
+                if (combo > 1) {
+                    std::snprintf(combat_line2, sizeof(combat_line2), "PTS:%5d  x%d", score, combo);
+                } else {
+                    std::snprintf(combat_line2, sizeof(combat_line2), "PTS:%5d", score);
                 }
+                debug_font_.draw_rect(222.0f, 4.0f, 94.0f, 34.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+                debug_font_.draw_text(226.0f, 6.0f, combat_line1, {1.00f, 0.56f, 0.42f, 1.0f});
+                debug_font_.draw_text(226.0f, 16.0f, combat_line2, {1.00f, 0.85f, 0.29f, 1.0f});
 
-                glm::vec3 obj_pos{};
-                if (snapshot.mission->active_target_position(*snapshot.combat, obj_pos)) {
-                    const int dist_m =
-                        static_cast<int>(std::hypot(obj_pos.x - snapshot.heli.pos.x,
-                                                    obj_pos.z - snapshot.heli.pos.z) +
-                                         0.5f);
-                    char dbuf[16];
-                    std::snprintf(dbuf, sizeof(dbuf), "%3dM", dist_m);
-                    debug_font_.draw_text(148.0f, 39.0f, dbuf, {1.00f, 0.90f, 0.42f, 1.0f});
+                if (snapshot.mission != nullptr) {
+                    if (const ObjectiveState* obj = snapshot.mission->primary_active_objective()) {
+                        if (obj->kind == ObjectiveKind::Destroy) {
+                            std::snprintf(combat_line3, sizeof(combat_line3), "AA:%d/%d",
+                                          obj->current_count, obj->target_count);
+                        } else if (obj->kind == ObjectiveKind::Land) {
+                            std::snprintf(combat_line3, sizeof(combat_line3), "POUSAR PAD");
+                        } else if (obj->kind == ObjectiveKind::Checkpoints) {
+                            std::snprintf(combat_line3, sizeof(combat_line3), "ANEIS:%d/%d",
+                                          obj->current_count, obj->target_count);
+                        } else if (obj->kind == ObjectiveKind::Rescue) {
+                            std::snprintf(combat_line3, sizeof(combat_line3), "RESG:%d/%d",
+                                          obj->current_count, obj->target_count);
+                        } else {
+                            std::snprintf(combat_line3, sizeof(combat_line3), "ENTREGAR");
+                        }
+                        debug_font_.draw_text(226.0f, 26.0f, combat_line3,
+                                              {0.56f, 0.92f, 0.62f, 1.0f});
+                    }
+
+                    glm::vec3 obj_pos{};
+                    if (snapshot.mission->active_target_position(*snapshot.combat, obj_pos)) {
+                        const int dist_m =
+                            static_cast<int>(std::hypot(obj_pos.x - snapshot.heli.pos.x,
+                                                        obj_pos.z - snapshot.heli.pos.z) +
+                                             0.5f);
+                        char dbuf[16];
+                        std::snprintf(dbuf, sizeof(dbuf), "%3dM", dist_m);
+                        debug_font_.draw_text(148.0f, 39.0f, dbuf, {1.00f, 0.90f, 0.42f, 1.0f});
+                    }
                 }
             }
         }
@@ -501,6 +520,37 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
                                        : strings::kHintStart;
                 debug_font_.draw_rect(4.0f, 164.0f, 206.0f, 12.0f, {0.06f, 0.07f, 0.13f, 0.80f});
                 debug_font_.draw_text(8.0f, 165.0f, hint, {1.00f, 0.85f, 0.29f, 1.0f});
+            }
+        }
+
+        if (snapshot.survivor != nullptr && snapshot.survivor->has_pending_draft()) {
+            debug_font_.draw_rect(0.0f, 0.0f, static_cast<float>(kInternalWidth),
+                                  static_cast<float>(kInternalHeight),
+                                  {0.03f, 0.04f, 0.09f, 0.72f});
+            debug_font_.draw_text(52.0f, 34.0f, "SUBIU DE NIVEL! ESCOLHA [1 / 2 / 3]",
+                                  {1.00f, 0.88f, 0.30f, 1.0f});
+            const auto& choices = snapshot.survivor->draft_choices();
+            for (int i = 0; i < 3; ++i) {
+                const UiRect r = MenuRenderer::survivor_draft_card_rect(i);
+                const bool hov = snapshot.ui.ui_mouse_active &&
+                                 r.contains(snapshot.ui.ui_mouse_x, snapshot.ui.ui_mouse_y);
+                debug_font_.draw_rect(r.x, r.y, r.w, r.h,
+                                      hov ? glm::vec4(0.18f, 0.25f, 0.42f, 0.96f)
+                                          : glm::vec4(0.09f, 0.12f, 0.22f, 0.94f));
+                debug_font_.draw_rect(r.x, r.y, r.w, 12.0f,
+                                      hov ? glm::vec4(1.00f, 0.78f, 0.25f, 0.95f)
+                                          : glm::vec4(0.26f, 0.42f, 0.68f, 0.95f));
+                char key_lbl[12];
+                std::snprintf(key_lbl, sizeof(key_lbl), "OPCAO [%d]", i + 1);
+                debug_font_.draw_text(r.x + 18.0f, r.y + 2.0f, key_lbl,
+                                      hov ? glm::vec4(0.05f, 0.06f, 0.10f, 1.0f)
+                                          : glm::vec4(0.96f, 0.98f, 1.00f, 1.0f));
+                debug_font_.draw_text(r.x + 4.0f, r.y + 22.0f,
+                                      SurvivorDirector::upgrade_title(choices[i]),
+                                      {1.00f, 0.88f, 0.35f, 1.0f});
+                debug_font_.draw_text(r.x + 4.0f, r.y + 42.0f,
+                                      SurvivorDirector::upgrade_desc(choices[i]),
+                                      {0.78f, 0.90f, 0.96f, 1.0f});
             }
         }
 

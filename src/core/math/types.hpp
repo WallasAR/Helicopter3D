@@ -11,6 +11,7 @@ class CombatSim;
 class HelipadSystem;
 class MissionSystem;
 class ParticlePool;
+class SurvivorDirector;
 struct MapData;
 struct PlayerProfile;
 
@@ -18,6 +19,11 @@ inline constexpr float kFixedDt = 1.0f / 60.0f;
 inline constexpr int kMaxCatchupSteps = 5;
 inline constexpr int kInternalWidth = 320;
 inline constexpr int kInternalHeight = 180;
+
+enum class GameMode : std::uint8_t {
+    Mission = 0,
+    Survivor = 1,
+};
 
 enum class GameScreen : std::uint8_t {
     Menu = 0,
@@ -30,6 +36,7 @@ enum class GameScreen : std::uint8_t {
 };
 
 struct MenuUiSnapshot {
+    GameMode mode = GameMode::Mission;
     GameScreen screen = GameScreen::Menu;
     GameScreen settings_return_screen = GameScreen::Menu;
     int menu_cursor = 0;
@@ -41,6 +48,10 @@ struct MenuUiSnapshot {
     int result_cursor = 0;
     int last_credits_earned = 0;
     int unlocked_skin_index = -1;
+    int survivor_wave = 1;
+    int survivor_kills = 0;
+    int survivor_level = 1;
+    float survivor_elapsed_s = 0.0f;
     bool ui_mouse_active = false;
     float ui_mouse_x = 0.0f;
     float ui_mouse_y = 0.0f;
@@ -91,6 +102,7 @@ struct FrameSnapshot {
     const CombatSim* combat = nullptr;
     const HelipadSystem* helipads = nullptr;
     const MissionSystem* mission = nullptr;
+    const SurvivorDirector* survivor = nullptr;
     const PlayerProfile* profile = nullptr;
     const MapData* map = nullptr;
     MenuUiSnapshot ui{};

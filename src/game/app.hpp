@@ -8,6 +8,7 @@
 #include "core/math/types.hpp"
 #include "core/meta/profile.hpp"
 #include "core/mission/mission.hpp"
+#include "core/mission/survivor.hpp"
 #include "core/result.hpp"
 #include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
@@ -37,6 +38,7 @@ class App {
     void adjust_setting(int row, int dir);
     void start_active_mission();
     void finish_mission_to_result();
+    void update_ui_mouse(const InputState& input, int draw_w, int draw_h);
     void save_profile_now();
     void cycle_unlocked_skin(int delta);
     bool handle_ui_input(const InputState& input, int draw_w, int draw_h);
@@ -60,6 +62,7 @@ class App {
     CombatSim combat_;
     HelipadSystem helipads_;
     MissionSystem mission_;
+    SurvivorDirector survivor_;
 
     std::vector<std::string> available_maps_;
     std::vector<MapCatalogEntry> map_catalog_;
