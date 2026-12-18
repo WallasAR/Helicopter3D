@@ -13,13 +13,25 @@
 #include <glad/gl.h>
 #endif
 
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <memory>
 #include <string>
 
 namespace {
 h3d::Platform* g_active_platform = nullptr;
+
+#ifndef __EMSCRIPTEN__
+GLADapiproc sdl_gl_proc_trampoline(const char* name) {
+    void* sym = SDL_GL_GetProcAddress(name);
+    GLADapiproc proc = nullptr;
+    static_assert(sizeof(proc) == sizeof(sym), "Function/data pointer size mismatch");
+    std::memcpy(&proc, &sym, sizeof(proc));
+    return proc;
+}
+#endif
 } // namespace
 
 extern "C" {
@@ -416,7 +428,7 @@ Result<void> Platform::init(const char* title, int width, int height) {
     }
 
 #ifndef __EMSCRIPTEN__
-    if (gladLoadGL(reinterpret_cast<GLADloadfunc>(SDL_GL_GetProcAddress)) == 0) {
+    if (gladLoadGL(sdl_gl_proc_trampoline) == 0) {
         SDL_GL_DeleteContext(impl->gl_context);
         SDL_DestroyWindow(impl->window);
         SDL_Quit();

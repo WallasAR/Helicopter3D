@@ -33,6 +33,9 @@ else()
   # Desktop OpenGL 3.3 Core loader
   add_library(h3d_glad STATIC "${CMAKE_SOURCE_DIR}/external/glad/src/gl.c")
   target_include_directories(h3d_glad SYSTEM PUBLIC "${CMAKE_SOURCE_DIR}/external/glad/include")
+  if(UNIX AND NOT APPLE)
+    target_link_libraries(h3d_glad PRIVATE ${CMAKE_DL_LIBS})
+  endif()
 
   # SDL2: prefer installed package (e.g. Linux CI), fall back to pinned FetchContent
   find_package(SDL2 CONFIG QUIET)
