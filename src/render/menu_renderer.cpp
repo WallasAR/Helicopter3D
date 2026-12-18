@@ -592,9 +592,11 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
             font.draw_text(28.0f, 76.0f, l3, {0.65f, 0.82f, 0.95f, 1.0f});
             font.draw_text(28.0f, 90.0f, l4, {0.52f, 0.96f, 0.56f, 1.0f});
         } else if (ui.mode == GameMode::TowerDefense) {
-            const bool td_won = (ui.td_base_hp > 0.0f);
-            font.draw_text(90.0f, 24.0f,
-                           td_won ? strings::kResultTdVictory : strings::kResultTdDefeat,
+            const bool td_won = ui.td_victory;
+            const char* td_title = td_won ? strings::kResultTdVictory
+                                          : (ui.td_base_hp <= 0.0f ? strings::kResultTdDefeat
+                                                                   : "HELICOPTERO ABATIDO!");
+            font.draw_text(90.0f, 24.0f, td_title,
                            td_won ? glm::vec4(0.45f, 1.00f, 0.52f, 1.0f)
                                   : glm::vec4(1.00f, 0.35f, 0.30f, 1.0f));
             char l1[48];

@@ -112,6 +112,21 @@
     const overlay = document.getElementById('overlay');
     const canvas = document.getElementById('canvas');
 
+    if (canvas && canvas.requestPointerLock) {
+      const origRequestLock = canvas.requestPointerLock.bind(canvas);
+      canvas.requestPointerLock = function() {
+        try {
+          const res = origRequestLock.apply(canvas, arguments);
+          if (res && typeof res.catch === 'function') {
+            return res.catch(() => {});
+          }
+          return res;
+        } catch (e) {
+          return undefined;
+        }
+      };
+    }
+
     function syncCanvasResolution() {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.max(1, window.devicePixelRatio || 1);

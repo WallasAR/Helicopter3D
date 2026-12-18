@@ -179,6 +179,7 @@ void App::finish_mission_to_result() {
             ui_.td_wave = td_.wave();
             ui_.td_kills = td_.kills();
             ui_.td_base_hp = td_.base_hp();
+            ui_.td_victory = won;
             result_recorded_ = true;
             save_profile_now();
 

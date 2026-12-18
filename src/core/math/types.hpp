@@ -57,6 +57,7 @@ struct MenuUiSnapshot {
     int td_wave = 1;
     int td_kills = 0;
     float td_base_hp = 500.0f;
+    bool td_victory = false;
     bool ui_mouse_active = false;
     float ui_mouse_x = 0.0f;
     float ui_mouse_y = 0.0f;
