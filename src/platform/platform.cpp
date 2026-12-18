@@ -232,6 +232,8 @@ struct Platform::Impl {
                     input.activate_boost = true;
                 } else if (ev.key.keysym.sym == SDLK_f && ev.key.repeat == 0) {
                     input.deploy_flares = true;
+                } else if (ev.key.keysym.sym == SDLK_t && ev.key.repeat == 0) {
+                    input.build_turret = true;
                 } else if (ev.key.keysym.sym == SDLK_TAB && ev.key.repeat == 0) {
                     input.next_map = true;
                 } else if (ev.key.keysym.sym == SDLK_1 && ev.key.repeat == 0) {

@@ -238,6 +238,8 @@ class CombatSim {
 
     void add_score(int points);
     void set_resources(float hp, int mg_ammo, int missiles_ammo);
+    void fire_ally_tracer(glm::vec3 pos, glm::vec3 vel, float damage);
+    void march_patrol_enemies_toward(glm::vec2 goal_xz, float dt, const TerrainField& terrain);
 
     glm::vec3 enemy_center(const EnemyEntity& e) const;
 

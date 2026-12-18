@@ -208,6 +208,36 @@ void CombatSim::set_resources(float hp, int mg_ammo, int missiles_ammo) {
     missiles_ammo_ = std::clamp(missiles_ammo, 0, weapons_.missile_max_ammo);
 }
 
+void CombatSim::fire_ally_tracer(glm::vec3 pos, glm::vec3 vel, float damage) {
+    spawn_projectile(true, ProjectileKind::MgBullet, pos, vel, damage, 1.2f, -1);
+}
+
+void CombatSim::march_patrol_enemies_toward(glm::vec2 goal_xz, float dt,
+                                            const TerrainField& terrain) {
+    for (auto& e : enemies_) {
+        if (!e.active || !e.alive || e.type == EnemyType::Turret) {
+            continue;
+        }
+        const glm::vec2 delta = goal_xz - glm::vec2(e.pos.x, e.pos.z);
+        const float dist = std::hypot(delta.x, delta.y);
+        if (dist <= 9.0f) {
+            continue;
+        }
+        const glm::vec2 dir = delta / dist;
+        const float spd = std::max(3.5f, specs_.get(e.type).speed_mps * 0.65f);
+        e.pos.x += dir.x * spd * dt;
+        e.pos.z += dir.y * spd * dt;
+        e.yaw_deg = turn_angle_deg(e.yaw_deg, yaw_from_dir_xz(dir.x, dir.y), 140.0f * dt);
+        const float gy = terrain.height_at(e.pos.x, e.pos.z, true);
+        if (e.type == EnemyType::AaTank) {
+            e.pos.y = gy;
+        } else {
+            const float target_y = gy + std::max(10.0f, e.agl_m);
+            e.pos.y += (target_y - e.pos.y) * std::min(1.0f, 3.0f * dt);
+        }
+    }
+}
+
 int CombatSim::active_projectile_count() const {
     int count = 0;
     for (const auto& p : projectiles_) {

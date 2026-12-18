@@ -12,6 +12,7 @@ class HelipadSystem;
 class MissionSystem;
 class ParticlePool;
 class SurvivorDirector;
+class TowerDefenseDirector;
 struct MapData;
 struct PlayerProfile;
 
@@ -23,6 +24,7 @@ inline constexpr int kInternalHeight = 180;
 enum class GameMode : std::uint8_t {
     Mission = 0,
     Survivor = 1,
+    TowerDefense = 2,
 };
 
 enum class GameScreen : std::uint8_t {
@@ -52,6 +54,9 @@ struct MenuUiSnapshot {
     int survivor_kills = 0;
     int survivor_level = 1;
     float survivor_elapsed_s = 0.0f;
+    int td_wave = 1;
+    int td_kills = 0;
+    float td_base_hp = 500.0f;
     bool ui_mouse_active = false;
     float ui_mouse_x = 0.0f;
     float ui_mouse_y = 0.0f;
@@ -65,6 +70,7 @@ struct InputState {
     bool fire_secondary = false;
     bool activate_boost = false;
     bool deploy_flares = false;
+    bool build_turret = false;
     bool toggle_engine = false;
     bool toggle_mouse_look = false;
     bool reset_requested = false;
@@ -103,6 +109,7 @@ struct FrameSnapshot {
     const HelipadSystem* helipads = nullptr;
     const MissionSystem* mission = nullptr;
     const SurvivorDirector* survivor = nullptr;
+    const TowerDefenseDirector* tower_defense = nullptr;
     const PlayerProfile* profile = nullptr;
     const MapData* map = nullptr;
     MenuUiSnapshot ui{};

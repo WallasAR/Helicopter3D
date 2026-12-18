@@ -9,6 +9,7 @@
 #include "core/meta/profile.hpp"
 #include "core/mission/mission.hpp"
 #include "core/mission/survivor.hpp"
+#include "core/mission/tower_defense.hpp"
 #include "core/result.hpp"
 #include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
@@ -63,6 +64,7 @@ class App {
     HelipadSystem helipads_;
     MissionSystem mission_;
     SurvivorDirector survivor_;
+    TowerDefenseDirector td_;
 
     std::vector<std::string> available_maps_;
     std::vector<MapCatalogEntry> map_catalog_;
@@ -85,6 +87,7 @@ class App {
     bool pending_fire_secondary_ = false;
     bool pending_activate_boost_ = false;
     bool pending_deploy_flares_ = false;
+    bool pending_build_turret_ = false;
 };
 
 } // namespace h3d

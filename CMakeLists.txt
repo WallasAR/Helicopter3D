@@ -19,6 +19,7 @@ add_library(h3d_core STATIC
   src/core/meta/profile.cpp
   src/core/mission/mission.cpp
   src/core/mission/survivor.cpp
+  src/core/mission/tower_defense.cpp
   src/core/sim/clock.cpp
   src/core/sim/particles.cpp
   src/core/world/helipad.cpp

@@ -307,4 +307,44 @@ void CombatRenderer::draw(const ShaderProgram& cel_shader, const CombatSim& comb
     cel_shader.set_float("u_rim_strength", 0.0f);
 }
 
+void CombatRenderer::draw_friendly_turrets(const ShaderProgram& cel_shader,
+                                           const TowerDefenseDirector& td,
+                                           const glm::vec3& base_ambient,
+                                           int& out_draw_calls) const {
+    if (!initialized_) {
+        return;
+    }
+
+    atlas_tex_.bind(GL_TEXTURE0);
+    cel_shader.set_int("u_tex", 0);
+    cel_shader.set_int("u_use_texture", 1);
+    cel_shader.set_vec3("u_ambient_color", base_ambient);
+
+    for (const auto& t : td.turrets()) {
+        if (!t.built) {
+            cel_shader.set_vec3("u_rim_color", {0.45f, 0.72f, 0.85f});
+            cel_shader.set_float("u_rim_strength", 0.20f);
+            cel_shader.set_mat4("u_model", trs(t.pos, {}, {0.85f, 0.35f, 0.85f}));
+            turret_base_mesh_.draw();
+            ++out_draw_calls;
+            continue;
+        }
+        cel_shader.set_vec3("u_rim_color", {0.25f, 0.85f, 1.00f});
+        cel_shader.set_float("u_rim_strength", 0.65f);
+
+        const float scale = 1.0f + 0.12f * static_cast<float>(t.level - 1);
+        cel_shader.set_mat4("u_model", trs(t.pos, {}, {scale, scale, scale}));
+        turret_base_mesh_.draw();
+        ++out_draw_calls;
+
+        cel_shader.set_mat4("u_model",
+                            trs(t.pos + glm::vec3(0.0f, 1.3f * scale, 0.0f),
+                                {t.pitch_deg * 0.45f, -t.yaw_deg, 0.0f}, {scale, scale, scale}));
+        turret_head_mesh_.draw();
+        ++out_draw_calls;
+    }
+
+    cel_shader.set_float("u_rim_strength", 0.0f);
+}
+
 } // namespace h3d

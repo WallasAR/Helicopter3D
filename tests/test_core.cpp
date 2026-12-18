@@ -17,6 +17,7 @@
 #include "core/meta/profile.hpp"
 #include "core/mission/mission.hpp"
 #include "core/mission/survivor.hpp"
+#include "core/mission/tower_defense.hpp"
 #include "core/result.hpp"
 #include "core/rng/prng.hpp"
 #include "core/sim/clock.hpp"
@@ -1166,4 +1167,41 @@ TEST_CASE("PlayerProfile applies unique loadout perks per helicopter skin") {
     p.apply_skin_loadout(ft_blackops, wt_blackops);
     CHECK(wt_blackops.missile_max_ammo > 8);
     CHECK(wt_blackops.missile_lock_time_s < 0.7f);
+}
+
+TEST_CASE("TowerDefenseDirector deploys auto-turrets, defends base, and awards scrap") {
+    h3d::TerrainField terrain;
+    h3d::HelicopterSim heli;
+    heli.reset({128.0f, 128.0f}, 0.0f, 0.0f);
+    h3d::CombatSim combat;
+    combat.clear();
+    h3d::ParticlePool particles;
+    h3d::Prng rng(99ULL);
+
+    h3d::TowerDefenseDirector td;
+    td.reset({128.0f, 128.0f}, terrain);
+    CHECK(td.built_turret_count() == 1);
+    CHECK(td.scrap() == 100);
+    CHECK(td.wave() == 1);
+
+    REQUIRE(td.try_deploy_or_upgrade({150.0f, 128.0f}));
+    CHECK(td.built_turret_count() == 2);
+    CHECK(td.scrap() == 50);
+
+    // Spawn a Drone in turret range and let auto-turrets shoot and destroy it
+    REQUIRE(combat.spawn_runtime_enemy(h3d::EnemyType::Drone, {146.0f, 128.0f}, 10.0f, terrain));
+    h3d::CombatInput cin{};
+    bool saw_turret_fire = false;
+    for (int i = 0; i < 240; ++i) {
+        const auto cev =
+            combat.step(h3d::kFixedDt, cin, heli.mutable_state(), terrain, particles, rng);
+        const auto tev = td.step(h3d::kFixedDt, heli, combat, cev, terrain, 14.0f, particles, rng);
+        if (tev.turret_fired_now) {
+            saw_turret_fire = true;
+        }
+        particles.step(h3d::kFixedDt);
+    }
+    CHECK(saw_turret_fire);
+    CHECK(td.kills() >= 1);
+    CHECK(td.scrap() > 50);
 }

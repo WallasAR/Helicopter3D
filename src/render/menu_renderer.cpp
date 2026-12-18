@@ -64,7 +64,7 @@ const char* map_short_title(const std::string& id) {
 } // namespace
 
 UiRect MenuRenderer::main_menu_button(int idx) {
-    return {96.0f, 68.0f + static_cast<float>(idx) * 19.0f, 128.0f, 16.0f};
+    return {96.0f, 62.0f + static_cast<float>(idx) * 17.0f, 128.0f, 15.0f};
 }
 
 UiRect MenuRenderer::map_card_rect(int idx) {
@@ -309,9 +309,10 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                       glm::vec4(1.0f));
         }
 
-        const char* labels[5] = {strings::kMenuPlay, strings::kMenuSurvivor, strings::kMenuWorkshop,
-                                 strings::kMenuSettings, strings::kMenuQuit};
-        for (int i = 0; i < 5; ++i) {
+        const char* labels[6] = {strings::kMenuPlay,         strings::kMenuSurvivor,
+                                 strings::kMenuTowerDefense, strings::kMenuWorkshop,
+                                 strings::kMenuSettings,     strings::kMenuQuit};
+        for (int i = 0; i < 6; ++i) {
             const UiRect r = main_menu_button(i);
             const bool hov = (ui.menu_cursor == i) ||
                              (ui.ui_mouse_active && r.contains(ui.ui_mouse_x, ui.ui_mouse_y));
@@ -329,11 +330,16 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
     } else if (ui.screen == GameScreen::MapSelect) {
         font.draw_rect(0.0f, 0.0f, static_cast<float>(screen_w), 18.0f,
                        {0.06f, 0.08f, 0.14f, 0.92f});
-        font.draw_text(8.0f, 4.0f,
-                       (ui.mode == GameMode::Survivor) ? "ARENA SURVIVOR"
-                                                       : strings::kMapSelectTitle,
-                       (ui.mode == GameMode::Survivor) ? glm::vec4(1.00f, 0.52f, 0.35f, 1.0f)
-                                                       : glm::vec4(1.00f, 0.85f, 0.29f, 1.0f));
+        const char* hdr_title = strings::kMapSelectTitle;
+        glm::vec4 hdr_col{1.00f, 0.85f, 0.29f, 1.0f};
+        if (ui.mode == GameMode::Survivor) {
+            hdr_title = "ARENA SURVIVOR";
+            hdr_col = {1.00f, 0.52f, 0.35f, 1.0f};
+        } else if (ui.mode == GameMode::TowerDefense) {
+            hdr_title = "ARENA TOWER DEFENSE";
+            hdr_col = {0.35f, 0.85f, 1.00f, 1.0f};
+        }
+        font.draw_text(8.0f, 4.0f, hdr_title, hdr_col);
         char cred_buf[32];
         std::snprintf(cred_buf, sizeof(cred_buf), "CREDITOS:%d", profile.credits);
         font.draw_text(224.0f, 4.0f, cred_buf, {0.56f, 0.92f, 0.52f, 1.0f});
@@ -442,6 +448,19 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                            {1.00f, 0.62f, 0.48f, 1.0f});
             font.draw_text(26.0f, 92.0f, "- USE [B] BOOST E [F] FLARES PARA DESVIAR",
                            {0.56f, 0.92f, 0.62f, 1.0f});
+        } else if (ui.mode == GameMode::TowerDefense) {
+            font.draw_text(26.0f, 20.0f,
+                           "TOWER DEFENSE (DEFENDA A BASE):", {0.35f, 0.85f, 1.00f, 1.0f});
+            font.draw_text(26.0f, 32.0f, map_short_title(current_map.id),
+                           {0.56f, 0.88f, 0.96f, 1.0f});
+            font.draw_text(26.0f, 50.0f, "- PROTEJA O HELIPONTO CONTRA 5 ONDAS",
+                           {0.95f, 0.95f, 0.95f, 1.0f});
+            font.draw_text(26.0f, 64.0f, "- APERTE [T] PARA ERGUER/MELHORAR TORRES",
+                           {0.45f, 0.92f, 1.00f, 1.0f});
+            font.draw_text(26.0f, 78.0f, "- ABATES GERAM SUCATA (+20) E MUNICAO",
+                           {1.00f, 0.90f, 0.45f, 1.0f});
+            font.draw_text(26.0f, 92.0f, "- ONDA 2+: TANQUES, DRONES E HELICOPTEROS",
+                           {1.00f, 0.62f, 0.48f, 1.0f});
         } else {
             font.draw_text(26.0f, 20.0f, "BRIEFING DA MISSAO:", {1.00f, 0.85f, 0.29f, 1.0f});
             font.draw_text(26.0f, 32.0f, map_short_title(current_map.id),
@@ -571,6 +590,25 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
             font.draw_text(28.0f, 48.0f, l1, {1.00f, 0.88f, 0.32f, 1.0f});
             font.draw_text(28.0f, 62.0f, l2, {0.95f, 0.95f, 0.95f, 1.0f});
             font.draw_text(28.0f, 76.0f, l3, {0.65f, 0.82f, 0.95f, 1.0f});
+            font.draw_text(28.0f, 90.0f, l4, {0.52f, 0.96f, 0.56f, 1.0f});
+        } else if (ui.mode == GameMode::TowerDefense) {
+            const bool td_won = (ui.td_base_hp > 0.0f);
+            font.draw_text(90.0f, 24.0f,
+                           td_won ? strings::kResultTdVictory : strings::kResultTdDefeat,
+                           td_won ? glm::vec4(0.45f, 1.00f, 0.52f, 1.0f)
+                                  : glm::vec4(1.00f, 0.35f, 0.30f, 1.0f));
+            char l1[48];
+            char l2[48];
+            char l3[48];
+            char l4[48];
+            std::snprintf(l1, sizeof(l1), "ONDA FINAL: %d / 5", ui.td_wave);
+            std::snprintf(l2, sizeof(l2), "VIDA DA BASE: %d / 500",
+                          static_cast<int>(ui.td_base_hp + 0.5f));
+            std::snprintf(l3, sizeof(l3), "ATACANTES ABATIDOS: %d", ui.td_kills);
+            std::snprintf(l4, sizeof(l4), "CREDITOS GANHOS: +%d", ui.last_credits_earned);
+            font.draw_text(28.0f, 48.0f, l1, {1.00f, 0.88f, 0.32f, 1.0f});
+            font.draw_text(28.0f, 62.0f, l2, {0.45f, 0.90f, 1.00f, 1.0f});
+            font.draw_text(28.0f, 76.0f, l3, {0.95f, 0.95f, 0.95f, 1.0f});
             font.draw_text(28.0f, 90.0f, l4, {0.52f, 0.96f, 0.56f, 1.0f});
         } else {
             const bool won = (mission.outcome() == MissionOutcome::Victory);

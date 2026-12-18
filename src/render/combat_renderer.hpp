@@ -2,6 +2,7 @@
 
 #include "content/atlas_loader.hpp"
 #include "core/combat/combat.hpp"
+#include "core/mission/tower_defense.hpp"
 #include "core/result.hpp"
 #include "render/mesh.hpp"
 #include "render/shader.hpp"
@@ -27,6 +28,8 @@ class CombatRenderer {
 
     void draw(const ShaderProgram& cel_shader, const CombatSim& combat, const glm::vec3& cam_pos,
               const glm::vec3& base_ambient, float fog_far, float alpha, int& out_draw_calls) const;
+    void draw_friendly_turrets(const ShaderProgram& cel_shader, const TowerDefenseDirector& td,
+                               const glm::vec3& base_ambient, int& out_draw_calls) const;
 
   private:
     Texture2D atlas_tex_;

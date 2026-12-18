@@ -5,6 +5,7 @@
 #include "core/meta/profile.hpp"
 #include "core/mission/mission.hpp"
 #include "core/mission/survivor.hpp"
+#include "core/mission/tower_defense.hpp"
 #include "core/world/helipad.hpp"
 #include "game/strings.hpp"
 
@@ -292,6 +293,10 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
         combat_renderer_.draw(cel_shader_, *snapshot.combat, camera_.position, map.light_ambient,
                               map.fog_far, snapshot.interpolation_alpha, draws);
     }
+    if (snapshot.tower_defense != nullptr) {
+        combat_renderer_.draw_friendly_turrets(cel_shader_, *snapshot.tower_defense,
+                                               map.light_ambient, draws);
+    }
     if (snapshot.mission != nullptr) {
         mission_renderer_.draw(cel_shader_, *snapshot.mission, camera_.position, map.light_ambient,
                                map.fog_far, snapshot.sim_time_s, draws);
@@ -357,6 +362,35 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
                 debug_font_.draw_text(226.0f, 6.0f, s1, {1.00f, 0.56f, 0.42f, 1.0f});
                 debug_font_.draw_text(226.0f, 16.0f, s2, {0.56f, 0.92f, 0.62f, 1.0f});
                 debug_font_.draw_text(226.0f, 26.0f, s3, {1.00f, 0.85f, 0.29f, 1.0f});
+            } else if (snapshot.ui.mode == GameMode::TowerDefense &&
+                       snapshot.tower_defense != nullptr) {
+                const auto& td = *snapshot.tower_defense;
+                char t1[40];
+                char t2[40];
+                char t3[40];
+                std::snprintf(t1, sizeof(t1), "BASE:%3d/%3d", static_cast<int>(td.base_hp() + 0.5f),
+                              static_cast<int>(td.base_max_hp()));
+                std::snprintf(t2, sizeof(t2), "ONDA:%d/5 ALV:%d", td.wave(),
+                              snapshot.combat->enemies_alive());
+                std::snprintf(t3, sizeof(t3), "SUC:%3d TOR:%d/6", td.scrap(),
+                              td.built_turret_count());
+                debug_font_.draw_rect(222.0f, 4.0f, 94.0f, 34.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+                debug_font_.draw_text(226.0f, 6.0f, t1, {0.42f, 0.90f, 1.00f, 1.0f});
+                debug_font_.draw_text(226.0f, 16.0f, t2, {1.00f, 0.56f, 0.42f, 1.0f});
+                debug_font_.draw_text(226.0f, 26.0f, t3, {1.00f, 0.85f, 0.29f, 1.0f});
+
+                const int cost = td.next_action_cost({snapshot.heli.pos.x, snapshot.heli.pos.z});
+                char build_buf[32];
+                if (cost > 0) {
+                    std::snprintf(build_buf, sizeof(build_buf), "[T]TORRE:%d", cost);
+                } else {
+                    std::snprintf(build_buf, sizeof(build_buf), "TORRES MAX");
+                }
+                const bool can_afford = (cost > 0 && td.scrap() >= cost);
+                debug_font_.draw_rect(94.0f, 134.0f, 82.0f, 11.0f, {0.06f, 0.07f, 0.13f, 0.80f});
+                debug_font_.draw_text(97.0f, 136.0f, build_buf,
+                                      can_afford ? glm::vec4(0.45f, 0.92f, 1.00f, 1.0f)
+                                                 : glm::vec4(0.62f, 0.65f, 0.72f, 1.0f));
             } else {
                 const int score = (snapshot.mission != nullptr) ? snapshot.mission->total_score()
                                                                 : snapshot.combat->score();

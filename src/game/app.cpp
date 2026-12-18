@@ -114,7 +114,8 @@ void App::start_active_mission() {
     chase_cam_.reset(heli_.state());
     particles_.clear();
     survivor_.reset();
-    if (ui_.mode == GameMode::Survivor) {
+    td_.reset(current_map_.spawn_pos, current_map_.terrain);
+    if (ui_.mode == GameMode::Survivor || ui_.mode == GameMode::TowerDefense) {
         combat_.reset({}, current_map_.terrain);
         helipads_.reset(current_helipads_);
         mission_.clear();
@@ -136,6 +137,7 @@ void App::start_active_mission() {
     pending_fire_secondary_ = false;
     pending_activate_boost_ = false;
     pending_deploy_flares_ = false;
+    pending_build_turret_ = false;
     audio_.stop_gameplay_loops();
 }
 
@@ -166,6 +168,23 @@ void App::finish_mission_to_result() {
             audio_.stop_gameplay_loops();
             audio_.set_paused_mix(true);
             audio_.play_sfx("mission_failed");
+        } else if (ui_.mode == GameMode::TowerDefense) {
+            const bool won = (td_.outcome() == MissionOutcome::Victory);
+            const int earned = won ? std::max(150, combat_.score() / 4 + td_.kills() * 8)
+                                   : std::max(40, combat_.score() / 10 + td_.kills() * 4);
+            profile_.credits += earned;
+            profile_.lifetime_score += combat_.score();
+            ui_.last_credits_earned = earned;
+            ui_.unlocked_skin_index = -1;
+            ui_.td_wave = td_.wave();
+            ui_.td_kills = td_.kills();
+            ui_.td_base_hp = td_.base_hp();
+            result_recorded_ = true;
+            save_profile_now();
+
+            audio_.stop_gameplay_loops();
+            audio_.set_paused_mix(true);
+            audio_.play_sfx(won ? "mission_complete" : "mission_failed");
         } else {
             const MedalRank medal = (mission_.outcome() == MissionOutcome::Victory)
                                         ? mission_.medal()
@@ -227,16 +246,16 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
 #endif
         }
         if (input.menu_up) {
-            ui_.menu_cursor = (ui_.menu_cursor + 4) % 5;
+            ui_.menu_cursor = (ui_.menu_cursor + 5) % 6;
             audio_.play_sfx("ui_move");
         } else if (input.menu_down) {
-            ui_.menu_cursor = (ui_.menu_cursor + 1) % 5;
+            ui_.menu_cursor = (ui_.menu_cursor + 1) % 6;
             audio_.play_sfx("ui_move");
         }
 
         int activate = input.menu_confirm ? ui_.menu_cursor : -1;
         if (input.mouse_clicked && ui_.ui_mouse_active) {
-            for (int i = 0; i < 5; ++i) {
+            for (int i = 0; i < 6; ++i) {
                 if (MenuRenderer::main_menu_button(i).contains(ui_.ui_mouse_x, ui_.ui_mouse_y)) {
                     ui_.menu_cursor = i;
                     activate = i;
@@ -244,7 +263,7 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
                 }
             }
         }
-        if (activate == 0 || activate == 2) {
+        if (activate == 0 || activate == 3) {
             ui_.mode = GameMode::Mission;
             audio_.play_sfx("ui_confirm");
             ui_.screen = GameScreen::MapSelect;
@@ -252,12 +271,16 @@ bool App::handle_ui_input(const InputState& input, int draw_w, int draw_h) {
             ui_.mode = GameMode::Survivor;
             audio_.play_sfx("ui_confirm");
             ui_.screen = GameScreen::MapSelect;
-        } else if (activate == 3) {
+        } else if (activate == 2) {
+            ui_.mode = GameMode::TowerDefense;
+            audio_.play_sfx("ui_confirm");
+            ui_.screen = GameScreen::MapSelect;
+        } else if (activate == 4) {
             audio_.play_sfx("ui_confirm");
             ui_.settings_return_screen = GameScreen::Menu;
             ui_.settings_cursor = 0;
             ui_.screen = GameScreen::Settings;
-        } else if (activate == 4) {
+        } else if (activate == 5) {
 #ifndef __EMSCRIPTEN__
             return false;
 #endif
@@ -667,6 +690,30 @@ void App::step_simulation(const InputState& input) {
                 finish_mission_to_result();
             }
         }
+    } else if (ui_.mode == GameMode::TowerDefense) {
+        if (input.build_turret) {
+            if (td_.try_deploy_or_upgrade({heli_.state().pos.x, heli_.state().pos.z})) {
+                audio_.play_sfx("ui_confirm");
+            } else {
+                audio_.play_sfx("ui_error");
+            }
+        }
+        const auto td_ev = td_.step(dt, heli_, combat_, combat_ev, current_map_.terrain,
+                                    current_map_.soft_margin_m, particles_, rng_);
+        if (td_ev.wave_advanced_now) {
+            audio_.play_sfx("objective_complete");
+        }
+        if (td_ev.turret_fired_now) {
+            audio_.play_sfx("mg_shot");
+        }
+        audio_.update_gameplay(heli_.state(), combat_, combat_ev, pad_ev, mission_, true, rng_);
+
+        if (td_.outcome() != MissionOutcome::Active) {
+            result_delay_s_ += dt;
+            if (result_delay_s_ >= 1.5f) {
+                finish_mission_to_result();
+            }
+        }
     } else {
         const auto mission_ev = mission_.step(dt, heli_.state(), combat_, combat_ev, pad_ev);
         if (mission_ev.checkpoint_passed_now) {
@@ -813,6 +860,9 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
                 if (input.deploy_flares) {
                     pending_deploy_flares_ = true;
                 }
+                if (input.build_turret) {
+                    pending_build_turret_ = true;
+                }
             }
         }
     }
@@ -824,12 +874,14 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     step_in.fire_secondary = pending_fire_secondary_;
     step_in.activate_boost = pending_activate_boost_;
     step_in.deploy_flares = pending_deploy_flares_;
+    step_in.build_turret = pending_build_turret_;
     for (int i = 0; i < steps; ++i) {
         pending_toggle_engine_ = false;
         pending_reset_ = false;
         pending_fire_secondary_ = false;
         pending_activate_boost_ = false;
         pending_deploy_flares_ = false;
+        pending_build_turret_ = false;
         if (ui_.screen == GameScreen::Playing && step_in.reset_requested) {
             start_active_mission();
             step_in.reset_requested = false;
@@ -841,6 +893,7 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
         step_in.fire_secondary = false;
         step_in.activate_boost = false;
         step_in.deploy_flares = false;
+        step_in.build_turret = false;
     }
 
     const float alpha = clock_.alpha();
@@ -857,8 +910,9 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     snap.combat = &combat_;
     snap.helipads = &helipads_;
     snap.mission =
-        (ui_.screen == GameScreen::Playing && ui_.mode == GameMode::Survivor) ? nullptr : &mission_;
+        (ui_.screen == GameScreen::Playing && ui_.mode != GameMode::Mission) ? nullptr : &mission_;
     snap.survivor = (ui_.mode == GameMode::Survivor) ? &survivor_ : nullptr;
+    snap.tower_defense = (ui_.mode == GameMode::TowerDefense) ? &td_ : nullptr;
     snap.profile = &profile_;
     snap.map = &current_map_;
     snap.ui = ui_;
