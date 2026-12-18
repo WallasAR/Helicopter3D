@@ -965,7 +965,8 @@ TEST_CASE("CombatSim soft aim-assist gently pulls aim toward targets inside 7.5 
 
     const glm::vec3 cam_pos(0.0f, 16.0f, 10.0f);
     const glm::vec3 cam_target(0.0f, 15.0f, -40.0f);
-    const glm::vec3 assisted_dir = combat.compute_crosshair_aim_dir(heli, cam_pos, cam_target, terrain);
+    const glm::vec3 assisted_dir =
+        combat.compute_crosshair_aim_dir(heli, cam_pos, cam_target, terrain);
 
     // Without soft aim-assist, X component would be 0. With assist, X pulls positive toward X=3.5.
     CHECK(assisted_dir.x > 0.02f);

@@ -297,7 +297,8 @@ glm::vec3 CombatSim::compute_crosshair_aim_dir(const HelicopterState& heli, glm:
 
     if (has_assist_target) {
         const glm::vec3 target_dir = safe_normalize(assist_target_center - muzzle, base_dir);
-        const float t = std::clamp((best_cos - min_cos) / std::max(1e-4f, 1.0f - min_cos), 0.0f, 1.0f);
+        const float t =
+            std::clamp((best_cos - min_cos) / std::max(1e-4f, 1.0f - min_cos), 0.0f, 1.0f);
         const float weight = 0.45f + 0.55f * t;
         return safe_normalize(base_dir + (target_dir - base_dir) * weight, base_dir);
     }

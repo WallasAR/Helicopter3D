@@ -45,8 +45,8 @@ void main() {
         band = 0.52;
     }
 
-    vec3 V = normalize(u_cam_pos - v_world_pos);
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+    vec3 v = normalize(u_cam_pos - v_world_pos);
+    float fresnel = pow(1.0 - max(dot(n, v), 0.0), 2.5);
     float rim_band = step(0.42, fresnel) * u_rim_strength;
 
     vec3 lit = base_color * (u_ambient_color + u_light_color * band) + u_rim_color * rim_band;
