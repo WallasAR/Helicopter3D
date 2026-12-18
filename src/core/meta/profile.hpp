@@ -27,6 +27,11 @@ struct MapRecord {
     float best_time_s = 0.0f;
 };
 
+struct HelicopterLoadoutSpec {
+    const char* role_name;
+    const char* perk_summary;
+};
+
 struct MissionRewardSummary {
     int credits_earned = 0;
     bool new_best_score = false;
@@ -60,6 +65,7 @@ struct PlayerProfile {
     std::array<MapRecord, kMaxMaps> records{};
 
     static const char* skin_id(int index);
+    static HelicopterLoadoutSpec skin_loadout(int index);
     static int upgrade_cost(int next_level);
 
     int upgrade_level(UpgradeKind kind) const {
@@ -77,6 +83,7 @@ struct PlayerProfile {
                                                int score, MedalRank medal, float elapsed_s,
                                                int survivors_rescued);
 
+    void apply_skin_loadout(FlightTuning& flight, WeaponTuning& weapons) const;
     void apply_upgrades(FlightTuning& flight, WeaponTuning& weapons) const;
 };
 

@@ -146,13 +146,15 @@ void HelicopterSim::step(float dt, const InputState& input, float ground_y) {
     if (has_lift) {
         if (input.activate_boost && curr_.boost_remaining_s <= 0.0f &&
             curr_.boost_cooldown_s <= 0.0f) {
-            curr_.boost_remaining_s = 2.5f;
-            curr_.boost_cooldown_s = 7.0f * std::max(0.25f, tuning_.ability_cooldown_scale);
+            curr_.boost_remaining_s = tuning_.boost_duration_s;
+            curr_.boost_cooldown_s =
+                tuning_.boost_cooldown_s * std::max(0.25f, tuning_.ability_cooldown_scale);
             curr_.boost_just_activated = true;
         }
         if (input.deploy_flares && curr_.flare_active_s <= 0.0f && curr_.flare_cooldown_s <= 0.0f) {
-            curr_.flare_active_s = 3.5f;
-            curr_.flare_cooldown_s = 8.0f * std::max(0.25f, tuning_.ability_cooldown_scale);
+            curr_.flare_active_s = tuning_.flare_duration_s;
+            curr_.flare_cooldown_s =
+                tuning_.flare_cooldown_s * std::max(0.25f, tuning_.ability_cooldown_scale);
             curr_.flare_decoy_pos = curr_.pos - forward_xz() * 4.5f + glm::vec3(0.0f, -1.6f, 0.0f);
             curr_.flare_just_deployed = true;
         }

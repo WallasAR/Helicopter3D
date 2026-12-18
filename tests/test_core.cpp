@@ -1129,3 +1129,41 @@ TEST_CASE("ChaseCamera FPS aim-anchor rotates camera and look ray directly with 
     const glm::vec3 aim_fwd = cam.aim_forward();
     CHECK(glm::dot(view_dir, aim_fwd) > 0.999f);
 }
+
+TEST_CASE("PlayerProfile applies unique loadout perks per helicopter skin") {
+    h3d::PlayerProfile p{};
+    p.skins_unlocked.fill(true);
+
+    h3d::FlightTuning ft_green{};
+    h3d::WeaponTuning wt_green{};
+    p.selected_skin = 0;
+    p.apply_skin_loadout(ft_green, wt_green);
+    CHECK(ft_green.ability_cooldown_scale < 1.0f);
+
+    h3d::FlightTuning ft_desert{};
+    h3d::WeaponTuning wt_desert{};
+    p.selected_skin = 1;
+    p.apply_skin_loadout(ft_desert, wt_desert);
+    CHECK(ft_desert.boost_duration_s > 3.0f);
+    CHECK(ft_desert.max_horiz_speed_mps > 14.0f);
+
+    h3d::FlightTuning ft_urban{};
+    h3d::WeaponTuning wt_urban{};
+    p.selected_skin = 2;
+    p.apply_skin_loadout(ft_urban, wt_urban);
+    CHECK(wt_urban.player_max_hp > 120.0f);
+    CHECK(wt_urban.mg_damage > 9.0f);
+
+    h3d::FlightTuning ft_rescue{};
+    h3d::WeaponTuning wt_rescue{};
+    p.selected_skin = 3;
+    p.apply_skin_loadout(ft_rescue, wt_rescue);
+    CHECK(ft_rescue.flare_heal_hp > 10.0f);
+
+    h3d::FlightTuning ft_blackops{};
+    h3d::WeaponTuning wt_blackops{};
+    p.selected_skin = 4;
+    p.apply_skin_loadout(ft_blackops, wt_blackops);
+    CHECK(wt_blackops.missile_max_ammo > 8);
+    CHECK(wt_blackops.missile_lock_time_s < 0.7f);
+}

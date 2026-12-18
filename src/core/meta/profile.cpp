@@ -15,6 +15,20 @@ const char* PlayerProfile::skin_id(int index) {
     return kSkinIds[static_cast<std::size_t>(index)];
 }
 
+HelicopterLoadoutSpec PlayerProfile::skin_loadout(int index) {
+    static constexpr std::array<HelicopterLoadoutSpec, kSkinCount> kLoadouts = {{
+        {"ASSALTO", "RECARGA -10%"},
+        {"INTERCEPTOR", "BOOST 3.5S / +15% VEL"},
+        {"BLINDADO", "+35% HP / +25% DANO"},
+        {"RESGATE", "FLARE +18HP / +25% COMB"},
+        {"BLACK OPS", "+4 MIS / LOCK 0.55X"},
+    }};
+    if (index < 0 || index >= kSkinCount) {
+        return kLoadouts[0];
+    }
+    return kLoadouts[static_cast<std::size_t>(index)];
+}
+
 int PlayerProfile::upgrade_cost(int next_level) {
     static constexpr std::array<int, kMaxUpgradeLevel> kCosts = {400, 900, 1600};
     if (next_level < 1 || next_level > kMaxUpgradeLevel) {
@@ -152,6 +166,38 @@ MissionRewardSummary PlayerProfile::record_mission_result(const std::string& map
         }
     }
     return summary;
+}
+
+void PlayerProfile::apply_skin_loadout(FlightTuning& flight, WeaponTuning& weapons) const {
+    switch (selected_skin) {
+    case 1: // skin_desert: Interceptor
+        flight.boost_duration_s = 3.5f;
+        flight.boost_cooldown_s = 5.5f;
+        flight.max_horiz_speed_mps *= 1.15f;
+        flight.horiz_accel_mps2 *= 1.20f;
+        weapons.player_max_hp *= 0.85f;
+        break;
+    case 2: // skin_urban: Heavy Armored Gunship
+        weapons.player_max_hp *= 1.35f;
+        weapons.mg_damage *= 1.25f;
+        flight.flare_cooldown_s = 6.0f;
+        flight.max_horiz_speed_mps *= 0.90f;
+        break;
+    case 3: // skin_rescue: Support / Medevac
+        flight.flare_heal_hp = 18.0f;
+        flight.flare_cooldown_s = 6.5f;
+        flight.fuel_capacity *= 1.25f;
+        break;
+    case 4: // skin_blackops: Stealth Striker
+        weapons.missile_max_ammo += 4;
+        weapons.missile_lock_time_s *= 0.55f;
+        flight.flare_duration_s = 5.0f;
+        break;
+    case 0: // skin_green: Assault
+    default:
+        flight.ability_cooldown_scale *= 0.90f;
+        break;
+    }
 }
 
 void PlayerProfile::apply_upgrades(FlightTuning& flight, WeaponTuning& weapons) const {

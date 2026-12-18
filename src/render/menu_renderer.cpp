@@ -410,11 +410,13 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
 
         const char* skin_name_id = PlayerProfile::skin_id(profile.selected_skin);
         if (const AtlasRect* sr = skins_atlas_.find_rect(skin_name_id)) {
-            push_quad(skin_verts_, skin_vert_count_, 206.0f, 100.0f, 64.0f, 32.0f,
+            push_quad(skin_verts_, skin_vert_count_, 206.0f, 96.0f, 64.0f, 32.0f,
                       skins_atlas_.uv_rect(*sr), glm::vec4(1.0f));
         }
-        font.draw_text(174.0f, 136.0f, skin_label(profile.selected_skin),
+        const auto loadout = PlayerProfile::skin_loadout(profile.selected_skin);
+        font.draw_text(164.0f, 131.0f, skin_label(profile.selected_skin),
                        {0.88f, 0.94f, 1.00f, 1.0f});
+        font.draw_text(164.0f, 141.0f, loadout.perk_summary, {1.00f, 0.85f, 0.35f, 1.0f});
 
         // Footer Back + Briefing/Launch buttons
         const UiRect bback = footer_back_rect();

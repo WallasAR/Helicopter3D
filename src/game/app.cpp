@@ -101,6 +101,7 @@ void App::start_active_mission() {
     FlightTuning tuned_flight = base_tuning_;
     tuned_flight.max_altitude_m = current_map_.max_altitude_m;
     WeaponTuning tuned_weapons = base_weapons_;
+    profile_.apply_skin_loadout(tuned_flight, tuned_weapons);
     profile_.apply_upgrades(tuned_flight, tuned_weapons);
 
     heli_.set_tuning(tuned_flight);
@@ -614,6 +615,10 @@ void App::step_simulation(const InputState& input) {
         audio_.play_sfx("explosion_small");
         particles_.emit_flare_burst(heli_.state().flare_decoy_pos, -heli_.forward_xz() * 5.0f,
                                     rng_);
+        if (heli_.tuning().flare_heal_hp > 0.0f) {
+            combat_.set_resources(combat_.player_hp() + heli_.tuning().flare_heal_hp,
+                                  combat_.mg_ammo(), combat_.missiles_ammo());
+        }
     }
 
     const auto col = resolve_world_collision(
