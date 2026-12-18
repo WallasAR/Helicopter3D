@@ -341,7 +341,7 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
         debug_font_.begin();
         const float horiz_spd = std::hypot(snapshot.heli.vel.x, snapshot.heli.vel.z);
         if (!snapshot.show_debug_overlay) {
-            char fbuf[32];
+            char fbuf[128];
             std::snprintf(fbuf, sizeof(fbuf), "ALT:%4.1fM V:%4.1f", snapshot.heli.agl_m, horiz_spd);
             debug_font_.draw_rect(4.0f, 4.0f, 94.0f, 14.0f, {0.06f, 0.07f, 0.13f, 0.78f});
             debug_font_.draw_text(6.0f, 6.0f, fbuf, {0.56f, 0.82f, 0.94f, 1.0f});
@@ -350,9 +350,9 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
             if (snapshot.ui.mode == GameMode::Survivor && snapshot.survivor != nullptr) {
                 const auto& sv = *snapshot.survivor;
                 const int el_s = static_cast<int>(sv.elapsed_s());
-                char s1[40];
-                char s2[40];
-                char s3[40];
+                char s1[64];
+                char s2[64];
+                char s3[64];
                 std::snprintf(s1, sizeof(s1), "ONDA:%2d  %02d:%02d", sv.wave(), el_s / 60,
                               el_s % 60);
                 std::snprintf(s2, sizeof(s2), "ABT:%3d NV:%2d", sv.kills(), sv.level());
@@ -365,9 +365,9 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
             } else if (snapshot.ui.mode == GameMode::TowerDefense &&
                        snapshot.tower_defense != nullptr) {
                 const auto& td = *snapshot.tower_defense;
-                char t1[40];
-                char t2[40];
-                char t3[40];
+                char t1[64];
+                char t2[64];
+                char t3[64];
                 std::snprintf(t1, sizeof(t1), "BASE:%3d/%3d", static_cast<int>(td.base_hp() + 0.5f),
                               static_cast<int>(td.base_max_hp()));
                 std::snprintf(t2, sizeof(t2), "ONDA:%d/5 ALV:%d", td.wave(),
@@ -380,7 +380,7 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
                 debug_font_.draw_text(226.0f, 26.0f, t3, {1.00f, 0.85f, 0.29f, 1.0f});
 
                 const int cost = td.next_action_cost({snapshot.heli.pos.x, snapshot.heli.pos.z});
-                char build_buf[32];
+                char build_buf[64];
                 if (cost > 0) {
                     std::snprintf(build_buf, sizeof(build_buf), "[T]TORRE:%d", cost);
                 } else {
@@ -402,9 +402,9 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
                 const int mm = rem_s / 60;
                 const int ss = rem_s % 60;
 
-                char combat_line1[40];
-                char combat_line2[40];
-                char combat_line3[40];
+                char combat_line1[64];
+                char combat_line2[64];
+                char combat_line3[64];
                 std::snprintf(combat_line1, sizeof(combat_line1), "ALV:%2d/%2d %02d:%02d",
                               snapshot.combat->enemies_alive(), snapshot.combat->enemies_total(),
                               mm, ss);
@@ -443,7 +443,7 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
                             static_cast<int>(std::hypot(obj_pos.x - snapshot.heli.pos.x,
                                                         obj_pos.z - snapshot.heli.pos.z) +
                                              0.5f);
-                        char dbuf[16];
+                        char dbuf[32];
                         std::snprintf(dbuf, sizeof(dbuf), "%3dM", dist_m);
                         debug_font_.draw_text(148.0f, 39.0f, dbuf, {1.00f, 0.90f, 0.42f, 1.0f});
                     }
@@ -530,8 +530,8 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
 
             char line1[64];
             char line2[64];
-            char line3[64];
-            char line4[64];
+            char line3[128];
+            char line4[128];
             const int rpm_pct = static_cast<int>(snapshot.heli.rotor_rpm * 100.0f + 0.5f);
 
             std::snprintf(line1, sizeof(line1), "FPS:%3d DRW:%2d",
@@ -574,7 +574,7 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
                 debug_font_.draw_rect(r.x, r.y, r.w, 12.0f,
                                       hov ? glm::vec4(1.00f, 0.78f, 0.25f, 0.95f)
                                           : glm::vec4(0.26f, 0.42f, 0.68f, 0.95f));
-                char key_lbl[12];
+                char key_lbl[32];
                 std::snprintf(key_lbl, sizeof(key_lbl), "OPCAO [%d]", i + 1);
                 debug_font_.draw_text(r.x + 18.0f, r.y + 2.0f, key_lbl,
                                       hov ? glm::vec4(0.05f, 0.06f, 0.10f, 1.0f)

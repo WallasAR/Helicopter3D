@@ -340,7 +340,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
             hdr_col = {0.35f, 0.85f, 1.00f, 1.0f};
         }
         font.draw_text(8.0f, 4.0f, hdr_title, hdr_col);
-        char cred_buf[32];
+        char cred_buf[64];
         std::snprintf(cred_buf, sizeof(cred_buf), "CREDITOS:%d", profile.credits);
         font.draw_text(224.0f, 4.0f, cred_buf, {0.56f, 0.92f, 0.52f, 1.0f});
 
@@ -357,7 +357,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                                     : glm::vec4(0.92f, 0.94f, 0.96f, 1.0f));
 
             const MapRecord* rec = profile.find_record(catalog[i].id);
-            char rec_line[32];
+            char rec_line[64];
             if (rec != nullptr && rec->best_score > 0) {
                 std::snprintf(rec_line, sizeof(rec_line), "RECORDE:%d", rec->best_score);
             } else {
@@ -391,7 +391,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                                 (ui.ui_mouse_active && r.contains(ui.ui_mouse_x, ui.ui_mouse_y));
             draw_btn(r, active);
 
-            char row_txt[36];
+            char row_txt[64];
             if (lvl >= PlayerProfile::kMaxUpgradeLevel) {
                 std::snprintf(row_txt, sizeof(row_txt), "%-9s NV%d MAX", upg_names[i], lvl);
             } else {
@@ -470,7 +470,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
             const std::size_t max_lines = std::min<std::size_t>(4, mission.objective_count());
             for (std::size_t i = 0; i < max_lines; ++i) {
                 const ObjectiveState& obj = mission.objectives()[i];
-                char line[48];
+                char line[64];
                 const char* tag = obj.required ? "[OBR]" : "[OPC]";
                 if (obj.kind == ObjectiveKind::Destroy) {
                     std::snprintf(line, sizeof(line), "%s DESTRUIR %d TANQUES AA", tag,
@@ -491,7 +491,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                                             : glm::vec4(0.75f, 0.85f, 0.92f, 1.0f));
             }
 
-            char med_line[56];
+            char med_line[96];
             std::snprintf(med_line, sizeof(med_line), "OURO:%d  PRATA:%d  BRONZE:%d",
                           current_map.medals.gold, current_map.medals.silver,
                           current_map.medals.bronze);
@@ -535,7 +535,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
         const int sfx_pct = static_cast<int>(profile.settings.sfx_volume * 100.0f + 0.5f);
         const int mus_pct = static_cast<int>(profile.settings.music_volume * 100.0f + 0.5f);
         const char* scale_str = "AUTO";
-        char scale_buf[8];
+        char scale_buf[32];
         if (profile.settings.render_scale > 0) {
             std::snprintf(scale_buf, sizeof(scale_buf), "%dX", profile.settings.render_scale);
             scale_str = scale_buf;
@@ -544,7 +544,7 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                                     ? "LIGADO"
                                     : ((profile.settings.touch_mode == 2) ? "DESL" : "AUTO");
 
-        char rows[4][40];
+        char rows[4][64];
         std::snprintf(rows[0], sizeof(rows[0]), "VOLUME SFX:      %3d%%", sfx_pct);
         std::snprintf(rows[1], sizeof(rows[1]), "VOLUME MUSICA:   %3d%%", mus_pct);
         std::snprintf(rows[2], sizeof(rows[2]), "ESCALA VIDEO:    %4s", scale_str);
@@ -578,10 +578,10 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
         if (ui.mode == GameMode::Survivor) {
             font.draw_text(82.0f, 24.0f, strings::kResultSurvivorEnd, {1.00f, 0.62f, 0.35f, 1.0f});
             const int tot_s = static_cast<int>(ui.survivor_elapsed_s);
-            char l1[48];
-            char l2[48];
-            char l3[48];
-            char l4[48];
+            char l1[64];
+            char l2[64];
+            char l3[64];
+            char l4[64];
             std::snprintf(l1, sizeof(l1), "ONDA ALCANCADA: %d  (NIVEL %d)", ui.survivor_wave,
                           ui.survivor_level);
             std::snprintf(l2, sizeof(l2), "INIMIGOS ABATIDOS: %d", ui.survivor_kills);
@@ -599,10 +599,10 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
             font.draw_text(90.0f, 24.0f, td_title,
                            td_won ? glm::vec4(0.45f, 1.00f, 0.52f, 1.0f)
                                   : glm::vec4(1.00f, 0.35f, 0.30f, 1.0f));
-            char l1[48];
-            char l2[48];
-            char l3[48];
-            char l4[48];
+            char l1[64];
+            char l2[64];
+            char l3[64];
+            char l4[64];
             std::snprintf(l1, sizeof(l1), "ONDA FINAL: %d / 5", ui.td_wave);
             std::snprintf(l2, sizeof(l2), "VIDA DA BASE: %d / 500",
                           static_cast<int>(ui.td_base_hp + 0.5f));
@@ -627,10 +627,10 @@ void MenuRenderer::draw(const ShaderProgram& ui_shader, BitmapFont& font, const 
                 }
             }
 
-            char l1[48];
-            char l2[48];
-            char l3[48];
-            char l4[48];
+            char l1[64];
+            char l2[64];
+            char l3[64];
+            char l4[64];
             std::snprintf(l1, sizeof(l1), "PONTUACAO TOTAL: %d", mission.total_score());
             std::snprintf(l2, sizeof(l2), "MEDALHA: %s", medal_label(medal));
             std::snprintf(l3, sizeof(l3), "CREDITOS GANHOS: +%d", ui.last_credits_earned);
