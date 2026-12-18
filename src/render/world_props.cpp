@@ -2,6 +2,7 @@
 
 #include "render/mesh_gen.hpp"
 
+#include <cmath>
 #include <glm/ext/matrix_transform.hpp>
 
 namespace h3d {
@@ -18,31 +19,6 @@ glm::mat4 trs_yaw(glm::vec3 pos, float yaw_deg, glm::vec3 scale) {
         m = glm::scale(m, scale);
     }
     return m;
-}
-
-void prop_billboard_scale(const std::string& type, float& out_w, float& out_h) {
-    if (type == "pine") {
-        out_w = 4.2f;
-        out_h = 5.8f;
-    } else if (type == "round_tree") {
-        out_w = 4.4f;
-        out_h = 5.2f;
-    } else if (type == "palm") {
-        out_w = 4.8f;
-        out_h = 6.2f;
-    } else if (type == "bush") {
-        out_w = 2.2f;
-        out_h = 1.6f;
-    } else if (type == "rock") {
-        out_w = 2.4f;
-        out_h = 1.8f;
-    } else if (type == "cactus") {
-        out_w = 1.8f;
-        out_h = 3.4f;
-    } else {
-        out_w = 2.5f;
-        out_h = 2.5f;
-    }
 }
 
 } // namespace
