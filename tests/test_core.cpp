@@ -799,9 +799,6 @@ TEST_CASE("MissionSystem tracks objectives with dependencies, combos, checkpoint
     // 3. Kill AA tank -> obj_aa finishes and unlocks obj_land
     h3d::ParticlePool particles;
     h3d::Prng rng(555ULL);
-    const glm::vec3 to_tank = glm::normalize(combat.enemy_center(combat.enemies()[0]) -
-                                             (heli.pos + glm::vec3(0.0f, -0.35f, -1.6f)));
-    h3d::CombatInput fire_in{true, false, to_tank};
     // Align forward -Z or fire directly at tank until dead
     heli.pos = {40.0f, 8.0f, 52.0f};
     for (int i = 0; i < 90 && combat.enemies()[0].alive; ++i) {
