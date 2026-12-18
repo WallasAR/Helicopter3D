@@ -972,3 +972,43 @@ TEST_CASE("CombatSim soft aim-assist gently pulls aim toward targets inside 7.5 
     CHECK(assisted_dir.x > 0.02f);
     CHECK(assisted_dir.z < -0.9f);
 }
+
+TEST_CASE("HelicopterSim boost and flare abilities activate, apply cooldowns, and deploy decoy") {
+    h3d::FlightTuning tuning{};
+    h3d::HelicopterSim heli(tuning);
+    heli.reset({0.0f, 0.0f}, 0.0f, 0.0f);
+
+    h3d::InputState in{};
+    in.toggle_engine = true;
+    heli.step(1.0f / 60.0f, in, 0.0f);
+    in.toggle_engine = false;
+
+    for (int i = 0; i < 200; ++i) {
+        in.collective = 1.0f;
+        heli.step(1.0f / 60.0f, in, 0.0f);
+    }
+    REQUIRE(heli.state().engine == h3d::EngineState::On);
+
+    // Activate Boost and verify forward surge above base max_horiz_speed_mps
+    in.collective = 0.0f;
+    in.move_forward = 1.0f;
+    in.activate_boost = true;
+    heli.step(1.0f / 60.0f, in, 0.0f);
+    CHECK(heli.state().boost_just_activated);
+    CHECK(heli.state().boost_remaining_s > 2.0f);
+    CHECK(heli.state().boost_cooldown_s > 6.0f);
+    in.activate_boost = false;
+
+    for (int i = 0; i < 90; ++i) {
+        heli.step(1.0f / 60.0f, in, 0.0f);
+    }
+    const float speed = std::hypot(heli.state().vel.x, heli.state().vel.z);
+    CHECK(speed > tuning.max_horiz_speed_mps + 1.0f);
+
+    // Deploy Flares and verify decoy activation
+    in.deploy_flares = true;
+    heli.step(1.0f / 60.0f, in, 0.0f);
+    CHECK(heli.state().flare_just_deployed);
+    CHECK(heli.state().flare_active_s > 3.0f);
+    CHECK(heli.state().flare_cooldown_s > 7.0f);
+}

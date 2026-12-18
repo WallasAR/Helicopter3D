@@ -535,24 +535,45 @@ void CombatSim::update_projectiles(float dt, HelicopterState& heli, const Terrai
 
         p.prev_pos = p.pos;
 
-        // Homing missile guidance + smoke trail
+        // Homing missile guidance + smoke trail (player or enemy homing)
         if (p.kind == ProjectileKind::Missile) {
-            if (p.target_enemy_idx >= 0 && p.target_enemy_idx < static_cast<int>(kMaxEnemies)) {
-                const EnemyEntity& tgt = enemies_[static_cast<std::size_t>(p.target_enemy_idx)];
-                if (tgt.active && tgt.alive) {
-                    const glm::vec3 desired = safe_normalize(
-                        enemy_center(tgt) - p.pos, safe_normalize(p.vel, {0.0f, 0.0f, -1.0f}));
-                    const glm::vec3 cur_dir = safe_normalize(p.vel, desired);
-                    const float max_rad = glm::radians(weapons_.missile_turn_rate_deg_s * dt);
-                    const float cos_a = std::clamp(glm::dot(cur_dir, desired), -1.0f, 1.0f);
-                    const float ang = std::acos(cos_a);
-                    glm::vec3 new_dir = desired;
-                    if (ang > max_rad && ang > 1e-4f) {
-                        const float t = max_rad / ang;
-                        new_dir = safe_normalize(cur_dir * (1.0f - t) + desired * t, desired);
+            bool has_goal = false;
+            glm::vec3 goal_pos{0.0f};
+            if (p.from_player) {
+                if (p.target_enemy_idx >= 0 && p.target_enemy_idx < static_cast<int>(kMaxEnemies)) {
+                    const EnemyEntity& tgt = enemies_[static_cast<std::size_t>(p.target_enemy_idx)];
+                    if (tgt.active && tgt.alive) {
+                        goal_pos = enemy_center(tgt);
+                        has_goal = true;
                     }
-                    p.vel = new_dir * weapons_.missile_speed_mps;
                 }
+            } else {
+                // Enemy homing missiles get distracted by active flares!
+                if (heli.flare_active_s > 0.0f) {
+                    goal_pos = heli.flare_decoy_pos;
+                    has_goal = true;
+                } else if (player_hp_ > 0.0f && heli.engine != EngineState::Crashed) {
+                    goal_pos = heli.pos;
+                    has_goal = true;
+                }
+            }
+
+            if (has_goal) {
+                const glm::vec3 desired =
+                    safe_normalize(goal_pos - p.pos, safe_normalize(p.vel, {0.0f, 0.0f, -1.0f}));
+                const glm::vec3 cur_dir = safe_normalize(p.vel, desired);
+                const float turn_rate_deg =
+                    p.from_player ? weapons_.missile_turn_rate_deg_s : 95.0f;
+                const float max_rad = glm::radians(turn_rate_deg * dt);
+                const float cos_a = std::clamp(glm::dot(cur_dir, desired), -1.0f, 1.0f);
+                const float ang = std::acos(cos_a);
+                glm::vec3 new_dir = desired;
+                if (ang > max_rad && ang > 1e-4f) {
+                    const float t = max_rad / ang;
+                    new_dir = safe_normalize(cur_dir * (1.0f - t) + desired * t, desired);
+                }
+                const float speed = p.from_player ? weapons_.missile_speed_mps : 28.0f;
+                p.vel = new_dir * speed;
             }
             p.smoke_accum_s += dt;
             if (p.smoke_accum_s >= 0.04f) {
@@ -562,6 +583,14 @@ void CombatSim::update_projectiles(float dt, HelicopterState& heli, const Terrai
         }
 
         p.pos += p.vel * dt;
+
+        // Enemy missile hits active flare decoy
+        if (!p.from_player && p.kind == ProjectileKind::Missile && heli.flare_active_s > 0.0f &&
+            segment_intersects_sphere(p.prev_pos, p.pos, heli.flare_decoy_pos, 1.85f)) {
+            particles.emit_explosion(p.pos, 0.7f, rng);
+            p.active = false;
+            continue;
+        }
 
         // Terrain collision check
         const float gy = terrain.height_at(p.pos.x, p.pos.z, true);

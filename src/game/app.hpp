@@ -80,6 +80,8 @@ class App {
     bool pending_toggle_engine_ = false;
     bool pending_reset_ = false;
     bool pending_fire_secondary_ = false;
+    bool pending_activate_boost_ = false;
+    bool pending_deploy_flares_ = false;
 };
 
 } // namespace h3d

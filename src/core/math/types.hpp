@@ -52,6 +52,8 @@ struct InputState {
     bool toggle_debug = false;
     bool fire_primary = false;
     bool fire_secondary = false;
+    bool activate_boost = false;
+    bool deploy_flares = false;
     bool toggle_engine = false;
     bool toggle_mouse_look = false;
     bool reset_requested = false;

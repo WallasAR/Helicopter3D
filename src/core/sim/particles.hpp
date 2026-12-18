@@ -42,6 +42,8 @@ class ParticlePool {
     void emit_muzzle_flash(glm::vec3 pos, glm::vec3 forward_vel, Prng& rng);
     void emit_hit_sparks(glm::vec3 pos, Prng& rng);
     void emit_missile_smoke(glm::vec3 pos, Prng& rng);
+    void emit_flare_burst(glm::vec3 pos, glm::vec3 back_vel, Prng& rng);
+    void emit_boost_trail(glm::vec3 pos, glm::vec3 back_vel, Prng& rng);
 
     const std::array<Particle, kCapacity>& items() const {
         return pool_;

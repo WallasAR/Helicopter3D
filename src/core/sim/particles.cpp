@@ -129,6 +129,24 @@ void ParticlePool::emit_missile_smoke(glm::vec3 pos, Prng& rng) {
           rng.range_float(0.65f, 1.05f));
 }
 
+void ParticlePool::emit_flare_burst(glm::vec3 pos, glm::vec3 back_vel, Prng& rng) {
+    for (int i = 0; i < 8; ++i) {
+        const glm::vec3 scatter(rng.range_float(-3.5f, 3.5f), rng.range_float(-1.5f, 2.5f),
+                                rng.range_float(-3.5f, 3.5f));
+        spawn(ParticleKind::Explosion, pos, back_vel + scatter, rng.range_float(0.55f, 0.95f),
+              rng.range_float(0.75f, 1.25f));
+        spawn(ParticleKind::Spark, pos, back_vel + scatter * 1.3f, rng.range_float(0.40f, 0.75f),
+              rng.range_float(0.35f, 0.55f));
+    }
+}
+
+void ParticlePool::emit_boost_trail(glm::vec3 pos, glm::vec3 back_vel, Prng& rng) {
+    const glm::vec3 jitter(rng.range_float(-0.6f, 0.6f), rng.range_float(-0.4f, 0.4f),
+                           rng.range_float(-0.6f, 0.6f));
+    spawn(ParticleKind::Muzzle, pos, back_vel + jitter, rng.range_float(0.10f, 0.16f),
+          rng.range_float(0.55f, 0.85f));
+}
+
 std::size_t ParticlePool::active_count() const {
     std::size_t count = 0;
     for (const auto& p : pool_) {

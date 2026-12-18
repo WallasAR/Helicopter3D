@@ -125,6 +125,8 @@ void App::start_active_mission() {
     pending_toggle_engine_ = false;
     pending_reset_ = false;
     pending_fire_secondary_ = false;
+    pending_activate_boost_ = false;
+    pending_deploy_flares_ = false;
     audio_.stop_gameplay_loops();
 }
 
@@ -539,6 +541,20 @@ void App::step_simulation(const InputState& input) {
 
     heli_.step(dt, input, ground_y);
 
+    if (heli_.state().boost_just_activated) {
+        audio_.play_sfx("checkpoint");
+        chase_cam_.add_shake(0.18f);
+    }
+    if (heli_.state().boost_remaining_s > 0.0f) {
+        const glm::vec3 tail_pos = heli_.state().pos - heli_.forward_xz() * 1.4f;
+        particles_.emit_boost_trail(tail_pos, -heli_.forward_xz() * 16.0f, rng_);
+    }
+    if (heli_.state().flare_just_deployed) {
+        audio_.play_sfx("explosion_small");
+        particles_.emit_flare_burst(heli_.state().flare_decoy_pos, -heli_.forward_xz() * 5.0f,
+                                    rng_);
+    }
+
     const auto col = resolve_world_collision(
         heli_, current_map_.terrain, current_map_.prop_colliders, current_map_.soft_margin_m);
     if (col.hard_crash || heli_.state().crash_just_triggered) {
@@ -670,6 +686,12 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
             if (input.fire_secondary) {
                 pending_fire_secondary_ = true;
             }
+            if (input.activate_boost) {
+                pending_activate_boost_ = true;
+            }
+            if (input.deploy_flares) {
+                pending_deploy_flares_ = true;
+            }
         }
     }
 
@@ -678,10 +700,14 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     step_in.toggle_engine = pending_toggle_engine_;
     step_in.reset_requested = pending_reset_;
     step_in.fire_secondary = pending_fire_secondary_;
+    step_in.activate_boost = pending_activate_boost_;
+    step_in.deploy_flares = pending_deploy_flares_;
     for (int i = 0; i < steps; ++i) {
         pending_toggle_engine_ = false;
         pending_reset_ = false;
         pending_fire_secondary_ = false;
+        pending_activate_boost_ = false;
+        pending_deploy_flares_ = false;
         if (ui_.screen == GameScreen::Playing && step_in.reset_requested) {
             start_active_mission();
             step_in.reset_requested = false;
@@ -691,6 +717,8 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
         step_in.toggle_engine = false;
         step_in.reset_requested = false;
         step_in.fire_secondary = false;
+        step_in.activate_boost = false;
+        step_in.deploy_flares = false;
     }
 
     const float alpha = clock_.alpha();

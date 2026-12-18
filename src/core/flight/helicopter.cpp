@@ -58,6 +58,13 @@ void HelicopterSim::step(float dt, const InputState& input, float ground_y) {
     curr_.crash_just_triggered = false;
     curr_.touchdown_just_occurred = false;
     curr_.fuel_empty_triggered = false;
+    curr_.boost_just_activated = false;
+    curr_.flare_just_deployed = false;
+
+    curr_.boost_remaining_s = std::max(0.0f, curr_.boost_remaining_s - dt);
+    curr_.boost_cooldown_s = std::max(0.0f, curr_.boost_cooldown_s - dt);
+    curr_.flare_active_s = std::max(0.0f, curr_.flare_active_s - dt);
+    curr_.flare_cooldown_s = std::max(0.0f, curr_.flare_cooldown_s - dt);
 
     const float rest_y = ground_y + tuning_.skid_height_m;
     curr_.agl_m = std::max(0.0f, curr_.pos.y - rest_y);
@@ -137,6 +144,25 @@ void HelicopterSim::step(float dt, const InputState& input, float ground_y) {
                           (curr_.engine == EngineState::Spooling && curr_.rotor_rpm >= 0.85f);
 
     if (has_lift) {
+        if (input.activate_boost && curr_.boost_remaining_s <= 0.0f &&
+            curr_.boost_cooldown_s <= 0.0f) {
+            curr_.boost_remaining_s = 2.5f;
+            curr_.boost_cooldown_s = 7.0f * std::max(0.25f, tuning_.ability_cooldown_scale);
+            curr_.boost_just_activated = true;
+        }
+        if (input.deploy_flares && curr_.flare_active_s <= 0.0f && curr_.flare_cooldown_s <= 0.0f) {
+            curr_.flare_active_s = 3.5f;
+            curr_.flare_cooldown_s = 8.0f * std::max(0.25f, tuning_.ability_cooldown_scale);
+            curr_.flare_decoy_pos = curr_.pos - forward_xz() * 4.5f + glm::vec3(0.0f, -1.6f, 0.0f);
+            curr_.flare_just_deployed = true;
+        }
+    }
+
+    if (curr_.flare_active_s > 0.0f) {
+        curr_.flare_decoy_pos.y = std::max(ground_y + 0.4f, curr_.flare_decoy_pos.y - 2.2f * dt);
+    }
+
+    if (has_lift) {
         // Yaw control works even at low hover/ground once spooled up
         curr_.yaw_deg = wrap_deg_360(curr_.yaw_deg + input.yaw_input * tuning_.yaw_rate_deg_s * dt);
 
@@ -152,21 +178,33 @@ void HelicopterSim::step(float dt, const InputState& input, float ground_y) {
             move_right /= move_len;
         }
 
+        const bool boosting = curr_.boost_remaining_s > 0.0f;
+        if (boosting && std::abs(move_fwd) < 0.05f && std::abs(move_right) < 0.05f) {
+            move_fwd = 0.8f;
+        }
+        const float active_move = std::hypot(move_fwd, move_right);
+
+        const float max_horiz = tuning_.max_horiz_speed_mps * (boosting ? 1.55f : 1.0f);
+        const float accel_horiz = tuning_.horiz_accel_mps2 * (boosting ? 1.65f : 1.0f);
+
         if (curr_.agl_m > 0.05f || input.collective > 0.05f) {
-            const glm::vec3 accel =
-                (fwd * move_fwd + right * move_right) * tuning_.horiz_accel_mps2;
+            const glm::vec3 accel = (fwd * move_fwd + right * move_right) * accel_horiz;
             curr_.vel.x += accel.x * dt;
             curr_.vel.z += accel.z * dt;
         }
 
-        // Horizontal drag (stops in ~1s without input)
-        const float drag_factor = std::max(0.0f, 1.0f - tuning_.horiz_drag_per_s * dt);
+        // Apply light cruise drag while thrusting so max_horiz_speed_mps is reachable, and full
+        // hover-braking drag when stick is neutral.
+        const float effective_drag = (active_move > 0.05f)
+                                         ? std::min(1.0f, tuning_.horiz_drag_per_s * 0.22f)
+                                         : tuning_.horiz_drag_per_s;
+        const float drag_factor = std::max(0.0f, 1.0f - effective_drag * dt);
         curr_.vel.x *= drag_factor;
         curr_.vel.z *= drag_factor;
 
         const float horiz_speed = std::hypot(curr_.vel.x, curr_.vel.z);
-        if (horiz_speed > tuning_.max_horiz_speed_mps) {
-            const float scale = tuning_.max_horiz_speed_mps / horiz_speed;
+        if (horiz_speed > max_horiz) {
+            const float scale = max_horiz / horiz_speed;
             curr_.vel.x *= scale;
             curr_.vel.z *= scale;
         }

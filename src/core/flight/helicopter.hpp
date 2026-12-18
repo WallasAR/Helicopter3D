@@ -37,6 +37,14 @@ struct HelicopterState {
     float touchdown_vy_mps = 0.0f;
     float touchdown_tilt_deg = 0.0f;
     float fuel = 100.0f;
+
+    float boost_remaining_s = 0.0f;
+    float boost_cooldown_s = 0.0f;
+    float flare_active_s = 0.0f;
+    float flare_cooldown_s = 0.0f;
+    glm::vec3 flare_decoy_pos{0.0f};
+    bool boost_just_activated = false;
+    bool flare_just_deployed = false;
 };
 
 /// Pure deterministic fixed-step helicopter flight & engine state simulation.

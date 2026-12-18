@@ -142,6 +142,10 @@ struct Platform::Impl {
                     input.toggle_engine = true;
                 } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) {
                     input.fire_secondary = true;
+                } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_X) {
+                    input.activate_boost = true;
+                } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_LEFTSHOULDER) {
+                    input.deploy_flares = true;
                 } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_START) {
                     input.pause_pressed = true;
                 } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_A) {
@@ -210,6 +214,10 @@ struct Platform::Impl {
                     input.menu_right = true;
                 } else if (ev.key.keysym.sym == SDLK_r && ev.key.repeat == 0) {
                     input.fire_secondary = true;
+                } else if (ev.key.keysym.sym == SDLK_b && ev.key.repeat == 0) {
+                    input.activate_boost = true;
+                } else if (ev.key.keysym.sym == SDLK_f && ev.key.repeat == 0) {
+                    input.deploy_flares = true;
                 } else if (ev.key.keysym.sym == SDLK_TAB && ev.key.repeat == 0) {
                     input.next_map = true;
                 } else if (ev.key.keysym.sym == SDLK_1 && ev.key.repeat == 0) {

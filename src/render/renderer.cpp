@@ -436,6 +436,42 @@ void Renderer::render(const FrameSnapshot& snapshot, int drawable_width, int dra
             }
         }
 
+        // Ability readiness pills ([B] Boost, [F] Flares) beside lower-left gauges
+        {
+            char ab_buf[40];
+            if (snapshot.heli.boost_remaining_s > 0.0f) {
+                std::snprintf(ab_buf, sizeof(ab_buf), "BST:ATIV!");
+            } else if (snapshot.heli.boost_cooldown_s > 0.0f) {
+                std::snprintf(ab_buf, sizeof(ab_buf), "BST:%ds",
+                              static_cast<int>(std::ceil(snapshot.heli.boost_cooldown_s)));
+            } else {
+                std::snprintf(ab_buf, sizeof(ab_buf), "[B]BST:OK");
+            }
+            const glm::vec4 bst_col = (snapshot.heli.boost_remaining_s > 0.0f)
+                                          ? glm::vec4(1.00f, 0.85f, 0.25f, 1.0f)
+                                          : ((snapshot.heli.boost_cooldown_s > 0.0f)
+                                                 ? glm::vec4(0.62f, 0.65f, 0.72f, 1.0f)
+                                                 : glm::vec4(0.45f, 0.92f, 0.95f, 1.0f));
+            debug_font_.draw_rect(94.0f, 148.0f, 60.0f, 11.0f, {0.06f, 0.07f, 0.13f, 0.78f});
+            debug_font_.draw_text(97.0f, 150.0f, ab_buf, bst_col);
+
+            if (snapshot.heli.flare_active_s > 0.0f) {
+                std::snprintf(ab_buf, sizeof(ab_buf), "FLR:ATIV!");
+            } else if (snapshot.heli.flare_cooldown_s > 0.0f) {
+                std::snprintf(ab_buf, sizeof(ab_buf), "FLR:%ds",
+                              static_cast<int>(std::ceil(snapshot.heli.flare_cooldown_s)));
+            } else {
+                std::snprintf(ab_buf, sizeof(ab_buf), "[F]FLR:OK");
+            }
+            const glm::vec4 flr_col = (snapshot.heli.flare_active_s > 0.0f)
+                                          ? glm::vec4(1.00f, 0.85f, 0.25f, 1.0f)
+                                          : ((snapshot.heli.flare_cooldown_s > 0.0f)
+                                                 ? glm::vec4(0.62f, 0.65f, 0.72f, 1.0f)
+                                                 : glm::vec4(1.00f, 0.72f, 0.35f, 1.0f));
+            debug_font_.draw_rect(158.0f, 148.0f, 60.0f, 11.0f, {0.06f, 0.07f, 0.13f, 0.78f});
+            debug_font_.draw_text(161.0f, 150.0f, ab_buf, flr_col);
+        }
+
         if (snapshot.show_debug_overlay) {
             debug_font_.draw_rect(4.0f, 4.0f, 94.0f, 44.0f, {0.06f, 0.07f, 0.13f, 0.80f});
 

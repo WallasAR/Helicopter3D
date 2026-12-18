@@ -22,6 +22,7 @@ struct FlightTuning {
     float fuel_capacity = 100.0f;
     float fuel_base_rate_per_s = 1.0f;
     float fuel_max_speed_bonus = 0.5f;
+    float ability_cooldown_scale = 1.0f;
 };
 
 } // namespace h3d

@@ -11,7 +11,7 @@ inline constexpr const char* kEngineOn = "LIGADO";
 inline constexpr const char* kEngineFalling = "FALHA";
 inline constexpr const char* kEngineCrashed = "DESTR";
 
-inline constexpr const char* kHintStart = "I:MOTOR  M/CLIQUE:TIRO  R:MISSIL";
+inline constexpr const char* kHintStart = "I:MOTOR  M:TIRO  R:MIS  B:BST  F:FLR";
 inline constexpr const char* kHintCrashed = "ABATIDO! ENTER:REINICIAR";
 inline constexpr const char* kLowFuel = "COMBUSTIVEL BAIXO!";
 inline constexpr const char* kNoFuel = "SEM COMBUSTIVEL!";
