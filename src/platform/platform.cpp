@@ -123,6 +123,7 @@ struct Platform::Impl {
         };
 
         InputState input{};
+        bool touch_clicked = false;
         SDL_Event ev;
         while (SDL_PollEvent(&ev) != 0) {
             if (ev.type == SDL_QUIT) {
@@ -170,6 +171,7 @@ struct Platform::Impl {
                 to_ui_coords(ev.tfinger.x, ev.tfinger.y, uix, uiy);
                 touch_controls.on_finger_down(ev.tfinger.fingerId, uix, uiy);
                 input.mouse_clicked = true;
+                touch_clicked = true;
                 input.mouse_drawable_x =
                     static_cast<int>(ev.tfinger.x * static_cast<float>(draw_w));
                 input.mouse_drawable_y =
@@ -233,6 +235,13 @@ struct Platform::Impl {
             } else if (ev.type == SDL_MOUSEBUTTONDOWN) {
                 if (ev.button.button == SDL_BUTTON_LEFT) {
                     input.mouse_clicked = true;
+                    int win_w = 1;
+                    int win_h = 1;
+                    SDL_GetWindowSize(window, &win_w, &win_h);
+                    if (win_w > 0 && win_h > 0 && draw_w > 0 && draw_h > 0) {
+                        input.mouse_drawable_x = (ev.button.x * draw_w) / win_w;
+                        input.mouse_drawable_y = (ev.button.y * draw_h) / win_h;
+                    }
                 }
                 if (g_active_platform != nullptr && !g_active_platform->is_audio_unlocked()) {
                     g_active_platform->unlock_audio();
@@ -332,7 +341,7 @@ struct Platform::Impl {
             touch_controls.apply_to_input(input);
         }
 
-        if (!input.mouse_clicked) {
+        if (!touch_clicked) {
             int win_w = 1;
             int win_h = 1;
             SDL_GetWindowSize(window, &win_w, &win_h);

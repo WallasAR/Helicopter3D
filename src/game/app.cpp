@@ -823,7 +823,8 @@ bool App::tick_and_render(float dt_s, const InputState& input, int draw_w, int d
     snap.particles = &particles_;
     snap.combat = &combat_;
     snap.helipads = &helipads_;
-    snap.mission = (ui_.mode == GameMode::Survivor) ? nullptr : &mission_;
+    snap.mission =
+        (ui_.screen == GameScreen::Playing && ui_.mode == GameMode::Survivor) ? nullptr : &mission_;
     snap.survivor = (ui_.mode == GameMode::Survivor) ? &survivor_ : nullptr;
     snap.profile = &profile_;
     snap.map = &current_map_;
