@@ -51,7 +51,7 @@ class PropRenderer {
     SpriteAtlas world_atlas_;
     SpriteAtlas props_atlas_;
 
-    Mesh static_3d_mesh_;
+    std::vector<Mesh> static_3d_meshes_;
     std::vector<BillboardItem> billboards_;
     std::vector<SpriteVertex> bb_verts_;
     GLuint bb_vao_ = 0;

@@ -112,9 +112,22 @@ Result<void> PropRenderer::build_from_map(const MapData& map, const std::string&
     }
 
     billboards_.clear();
+    static_3d_meshes_.clear();
     MeshData static_3d;
+    auto flush_batch = [&]() {
+        if (!static_3d.vertices.empty()) {
+            static_3d_meshes_.push_back(Mesh::from_data(static_3d));
+            static_3d.vertices.clear();
+            static_3d.indices.clear();
+        }
+    };
+
     const MeshData unit_box = mesh_gen::make_box({1.0f, 1.0f, 1.0f});
-    const MeshData unit_cyl = mesh_gen::make_cylinder(1.0f, 1.0f, 1.0f, 8);
+    const MeshData unit_cyl = mesh_gen::make_cylinder(1.0f, 1.0f, 1.0f, 6);
+    const MeshData unit_cone = mesh_gen::make_cone(1.0f, 1.0f, 6);
+    const MeshData unit_sphere = mesh_gen::make_sphere(1.0f, 7, 5);
+    const MeshData unit_cactus_cyl =
+        mesh_gen::make_cylinder(1.0f, 1.0f, 1.0f, 6, {0.42f, 0.72f, 0.34f});
 
     const glm::vec4 uv_helipad = world_atlas_.uv_rect_named("helipad", 0.5f);
     const glm::vec4 uv_hazard = world_atlas_.uv_rect_named("hazard", 0.5f);
@@ -123,6 +136,11 @@ Result<void> PropRenderer::build_from_map(const MapData& map, const std::string&
     const glm::vec4 uv_metal = world_atlas_.uv_rect_named("metal_plate", 0.5f);
     const glm::vec4 uv_rust = world_atlas_.uv_rect_named("metal_rust", 0.5f);
     const glm::vec4 uv_crate = world_atlas_.uv_rect_named("crate", 0.5f);
+    const glm::vec4 uv_bark = world_atlas_.uv_rect_named("bark", 0.5f);
+    const glm::vec4 uv_leaves = world_atlas_.uv_rect_named("leaves", 0.5f);
+    const glm::vec4 uv_rock = world_atlas_.uv_rect_named("rock", 0.5f);
+    const glm::vec4 uv_rock_dark = world_atlas_.uv_rect_named("rock_dark", 0.5f);
+    const glm::vec4 uv_grass = world_atlas_.uv_rect_named("grass_a", 0.5f);
 
     // Helipad landing slabs
     for (const auto& hp : map.helipads) {
@@ -162,16 +180,85 @@ Result<void> PropRenderer::build_from_map(const MapData& map, const std::string&
             mesh_gen::append_transformed(
                 static_3d, unit_cyl,
                 trs_yaw({p.pos.x, gy + 0.65f, p.pos.y}, p.yaw_deg, {0.48f, 1.3f, 0.48f}), uv_rust);
+        } else if (p.type == "pine") {
+            mesh_gen::append_transformed(
+                static_3d, unit_cyl,
+                trs_yaw({p.pos.x, gy + 1.1f, p.pos.y}, p.yaw_deg, {0.26f, 2.2f, 0.26f}), uv_bark);
+            mesh_gen::append_transformed(
+                static_3d, unit_cone,
+                trs_yaw({p.pos.x, gy + 2.8f, p.pos.y}, p.yaw_deg, {1.75f, 3.0f, 1.75f}), uv_leaves);
+            mesh_gen::append_transformed(
+                static_3d, unit_cone,
+                trs_yaw({p.pos.x, gy + 4.35f, p.pos.y}, p.yaw_deg + 30.0f, {1.25f, 2.5f, 1.25f}),
+                uv_leaves);
+        } else if (p.type == "round_tree") {
+            mesh_gen::append_transformed(
+                static_3d, unit_cyl,
+                trs_yaw({p.pos.x, gy + 1.2f, p.pos.y}, p.yaw_deg, {0.28f, 2.4f, 0.28f}), uv_bark);
+            mesh_gen::append_transformed(
+                static_3d, unit_sphere,
+                trs_yaw({p.pos.x, gy + 3.0f, p.pos.y}, p.yaw_deg, {1.55f, 1.35f, 1.55f}),
+                uv_leaves);
+            mesh_gen::append_transformed(static_3d, unit_sphere,
+                                         trs_yaw({p.pos.x + 0.45f, gy + 3.9f, p.pos.y - 0.25f},
+                                                 p.yaw_deg, {1.10f, 1.05f, 1.10f}),
+                                         uv_leaves);
+        } else if (p.type == "palm") {
+            mesh_gen::append_transformed(
+                static_3d, unit_cyl,
+                trs_yaw({p.pos.x, gy + 2.15f, p.pos.y}, p.yaw_deg, {0.22f, 4.4f, 0.22f}), uv_bark);
+            for (int f = 0; f < 4; ++f) {
+                const float ang = p.yaw_deg + static_cast<float>(f) * 90.0f;
+                const float rad = glm::radians(ang);
+                mesh_gen::append_transformed(static_3d, unit_box,
+                                             trs_yaw({p.pos.x + std::sin(rad) * 1.1f, gy + 4.35f,
+                                                      p.pos.y + std::cos(rad) * 1.1f},
+                                                     ang, {0.48f, 0.14f, 2.2f}),
+                                             uv_leaves);
+            }
+        } else if (p.type == "bush") {
+            mesh_gen::append_transformed(
+                static_3d, unit_sphere,
+                trs_yaw({p.pos.x, gy + 0.45f, p.pos.y}, p.yaw_deg, {1.05f, 0.78f, 1.05f}),
+                uv_leaves);
+            mesh_gen::append_transformed(static_3d, unit_sphere,
+                                         trs_yaw({p.pos.x + 0.45f, gy + 0.35f, p.pos.y + 0.25f},
+                                                 p.yaw_deg, {0.72f, 0.60f, 0.72f}),
+                                         uv_leaves);
+        } else if (p.type == "cactus") {
+            mesh_gen::append_transformed(
+                static_3d, unit_cactus_cyl,
+                trs_yaw({p.pos.x, gy + 1.45f, p.pos.y}, p.yaw_deg, {0.26f, 2.9f, 0.26f}), uv_grass);
+            const float rad = glm::radians(p.yaw_deg);
+            const float cx = std::cos(rad);
+            const float sx = -std::sin(rad);
+            mesh_gen::append_transformed(
+                static_3d, unit_cactus_cyl,
+                trs_yaw({p.pos.x + cx * 0.48f, gy + 1.75f, p.pos.y + sx * 0.48f}, p.yaw_deg,
+                        {0.18f, 1.15f, 0.18f}),
+                uv_grass);
+            mesh_gen::append_transformed(
+                static_3d, unit_cactus_cyl,
+                trs_yaw({p.pos.x - cx * 0.45f, gy + 1.45f, p.pos.y - sx * 0.45f}, p.yaw_deg,
+                        {0.18f, 0.95f, 0.18f}),
+                uv_grass);
         } else {
-            BillboardItem bb;
-            bb.base_pos = {p.pos.x, gy - 0.08f, p.pos.y};
-            bb.uv_rect = props_atlas_.uv_rect_named(p.type, 0.0f);
-            prop_billboard_scale(p.type, bb.width_m, bb.height_m);
-            billboards_.push_back(bb);
+            // "rock" and fallback props
+            mesh_gen::append_transformed(
+                static_3d, unit_sphere,
+                trs_yaw({p.pos.x, gy + 0.45f, p.pos.y}, p.yaw_deg, {1.45f, 0.92f, 1.20f}), uv_rock);
+            mesh_gen::append_transformed(static_3d, unit_sphere,
+                                         trs_yaw({p.pos.x + 0.55f, gy + 0.30f, p.pos.y - 0.35f},
+                                                 p.yaw_deg + 45.0f, {0.85f, 0.62f, 0.80f}),
+                                         uv_rock_dark);
+        }
+
+        if (static_3d.vertices.size() >= 48000) {
+            flush_batch();
         }
     }
 
-    static_3d_mesh_ = Mesh::from_data(static_3d);
+    flush_batch();
     return Result<void>::ok();
 }
 
@@ -184,7 +271,7 @@ void PropRenderer::shutdown() {
         glDeleteVertexArrays(1, &bb_vao_);
         bb_vao_ = 0;
     }
-    static_3d_mesh_ = Mesh{};
+    static_3d_meshes_.clear();
     world_atlas_tex_ = Texture2D{};
     props_tex_ = Texture2D{};
     billboards_.clear();
@@ -193,15 +280,19 @@ void PropRenderer::shutdown() {
 }
 
 void PropRenderer::draw_3d(const ShaderProgram& cel_shader, int& out_draw_calls) const {
-    if (!initialized_ || !static_3d_mesh_.valid()) {
+    if (!initialized_ || static_3d_meshes_.empty()) {
         return;
     }
     world_atlas_tex_.bind(GL_TEXTURE0);
     cel_shader.set_int("u_tex", 0);
     cel_shader.set_int("u_use_texture", 1);
     cel_shader.set_mat4("u_model", glm::mat4(1.0f));
-    static_3d_mesh_.draw();
-    ++out_draw_calls;
+    for (const auto& mesh : static_3d_meshes_) {
+        if (mesh.valid()) {
+            mesh.draw();
+            ++out_draw_calls;
+        }
+    }
 }
 
 void PropRenderer::draw_billboards(const ShaderProgram& sprite_shader, const glm::mat4& view,
