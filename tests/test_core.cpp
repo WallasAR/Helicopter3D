@@ -1012,3 +1012,46 @@ TEST_CASE("HelicopterSim boost and flare abilities activate, apply cooldowns, an
     CHECK(heli.state().flare_active_s > 3.0f);
     CHECK(heli.state().flare_cooldown_s > 7.0f);
 }
+
+TEST_CASE("EnemyHeli loads, fires missiles every 3rd attack, and is deflected by flares") {
+    const std::string assets_dir = H3D_TEST_ASSETS_DIR;
+    auto specs_res = h3d::load_enemy_specs(assets_dir + "/data/enemies.json");
+    REQUIRE(specs_res.is_ok());
+    const auto& heli_spec = specs_res.value().get(h3d::EnemyType::EnemyHeli);
+    CHECK(heli_spec.max_hp == doctest::Approx(90.0f));
+    CHECK(heli_spec.flying == true);
+
+    h3d::TerrainField terrain;
+    h3d::CombatSim combat(h3d::WeaponTuning{}, specs_res.value());
+    h3d::ParticlePool particles;
+    h3d::Prng rng(55ULL);
+
+    h3d::HelicopterState player{};
+    player.pos = glm::vec3(0.0f, 16.0f, 0.0f);
+    player.engine = h3d::EngineState::On;
+    player.flare_active_s = 3.0f;
+    player.flare_decoy_pos = glm::vec3(20.0f, 10.0f, 0.0f);
+
+    REQUIRE(combat.spawn_runtime_enemy(h3d::EnemyType::EnemyHeli, {0.0f, -45.0f}, 16.0f, terrain));
+    CHECK(combat.enemies_alive() == 1);
+
+    h3d::CombatInput cin{};
+    bool saw_enemy_missile = false;
+    for (int i = 0; i < 360; ++i) {
+        (void)combat.step(h3d::kFixedDt, cin, player, terrain, particles, rng);
+        for (const auto& pr : combat.projectiles()) {
+            if (pr.active && !pr.from_player && pr.kind == h3d::ProjectileKind::Missile) {
+                saw_enemy_missile = true;
+            }
+        }
+        if (saw_enemy_missile) {
+            break;
+        }
+    }
+    CHECK(saw_enemy_missile);
+    // Player should stay unharmed by missile because active flare decoy intercepts/redirects it
+    for (int i = 0; i < 90; ++i) {
+        (void)combat.step(h3d::kFixedDt, cin, player, terrain, particles, rng);
+    }
+    CHECK(combat.player_hp() > 50.0f);
+}

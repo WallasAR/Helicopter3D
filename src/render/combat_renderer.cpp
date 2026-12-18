@@ -147,6 +147,35 @@ Result<void> CombatRenderer::init(const std::string& atlas_png_path,
                                  trs({0.0f, 0.0f, 0.0f}, {}, {0.14f, 0.04f, 2.10f}), uv_rotor);
     drone_rotor_mesh_ = Mesh::from_data(d_rotor);
 
+    // 3b. Enemy attack helicopter body + main rotor
+    MeshData h_body;
+    mesh_gen::append_transformed(h_body, unit_sphere,
+                                 trs({0.0f, 0.25f, -0.30f}, {}, {0.92f, 0.78f, 1.75f}), uv_edark);
+    mesh_gen::append_transformed(h_body, unit_sphere,
+                                 trs({0.0f, 0.35f, -1.35f}, {}, {0.68f, 0.50f, 0.90f}), uv_red);
+    mesh_gen::append_transformed(h_body, unit_box,
+                                 trs({0.0f, 0.10f, -0.25f}, {}, {3.10f, 0.18f, 0.72f}), uv_olive);
+    mesh_gen::append_transformed(
+        h_body, unit_cyl, trs({0.0f, 0.38f, 2.20f}, {90.0f, 0.0f, 0.0f}, {0.26f, 2.95f, 0.26f}),
+        uv_edark);
+    mesh_gen::append_transformed(
+        h_body, unit_box, trs({0.0f, 0.85f, 3.55f}, {-20.0f, 0.0f, 0.0f}, {0.14f, 0.85f, 0.52f}),
+        uv_red);
+    for (float sx : {-0.85f, 0.85f}) {
+        mesh_gen::append_transformed(h_body, unit_box,
+                                     trs({sx, -0.78f, -0.30f}, {}, {0.12f, 0.12f, 2.60f}), uv_dark);
+    }
+    mesh_gen::append_transformed(h_body, unit_cyl,
+                                 trs({0.0f, 1.10f, -0.25f}, {}, {0.16f, 0.45f, 0.16f}), uv_dark);
+    enemy_heli_body_mesh_ = Mesh::from_data(h_body);
+
+    MeshData h_rotor;
+    mesh_gen::append_transformed(h_rotor, unit_box,
+                                 trs({0.0f, 0.0f, 0.0f}, {}, {5.20f, 0.05f, 0.24f}), uv_rotor);
+    mesh_gen::append_transformed(h_rotor, unit_box,
+                                 trs({0.0f, 0.0f, 0.0f}, {}, {0.24f, 0.05f, 5.20f}), uv_rotor);
+    enemy_heli_rotor_mesh_ = Mesh::from_data(h_rotor);
+
     // 4. Flying missile pointing along -Z
     MeshData missile;
     mesh_gen::append_transformed(
@@ -172,6 +201,8 @@ void CombatRenderer::shutdown() {
     tank_turret_mesh_ = Mesh{};
     drone_body_mesh_ = Mesh{};
     drone_rotor_mesh_ = Mesh{};
+    enemy_heli_body_mesh_ = Mesh{};
+    enemy_heli_rotor_mesh_ = Mesh{};
     missile_mesh_ = Mesh{};
     atlas_tex_ = Texture2D{};
     initialized_ = false;
@@ -228,6 +259,17 @@ void CombatRenderer::draw(const ShaderProgram& cel_shader, const CombatSim& comb
             cel_shader.set_mat4("u_model", trs(pos + glm::vec3(0.0f, 1.05f, 0.0f),
                                                {e.turret_pitch_deg * 0.35f, -yaw, 0.0f}));
             tank_turret_mesh_.draw();
+            ++out_draw_calls;
+        } else if (e.type == EnemyType::EnemyHeli) {
+            const float bank_roll = std::sin(e.patrol_phase_s * 1.4f) * 8.0f;
+            const glm::mat4 h_xf = trs(pos, {10.0f, -yaw, bank_roll});
+            cel_shader.set_mat4("u_model", h_xf);
+            enemy_heli_body_mesh_.draw();
+            ++out_draw_calls;
+
+            cel_shader.set_mat4(
+                "u_model", trs(pos + glm::vec3(0.0f, 1.32f, -0.25f), {0.0f, e.rotor_deg, 0.0f}));
+            enemy_heli_rotor_mesh_.draw();
             ++out_draw_calls;
         } else {
             // Drone

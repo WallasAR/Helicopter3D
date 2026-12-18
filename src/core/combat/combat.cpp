@@ -76,6 +76,8 @@ EnemySpecTable EnemySpecTable::defaults() {
         EnemyType::AaTank, 60.0f, 60.0f, 1.2f, 10.0f, false, 4.0f, 300, 2.0f, 2.2f};
     table.specs[static_cast<std::size_t>(EnemyType::Drone)] = {
         EnemyType::Drone, 20.0f, 35.0f, 0.8f, 4.0f, true, 12.0f, 120, 1.3f, 1.4f};
+    table.specs[static_cast<std::size_t>(EnemyType::EnemyHeli)] = {
+        EnemyType::EnemyHeli, 90.0f, 85.0f, 1.35f, 12.0f, true, 16.0f, 500, 2.2f, 2.4f};
     return table;
 }
 
@@ -114,6 +116,42 @@ void CombatSim::clear() {
     enemies_total_ = 0;
 }
 
+namespace {
+
+void init_enemy_slot(EnemyEntity& e, std::size_t slot_seed, const EnemySpawnInput& sp,
+                     const EnemySpec& spec, const TerrainField& terrain) {
+    e = EnemyEntity{};
+    e.active = true;
+    e.alive = true;
+    e.type = sp.type;
+    e.ai_state = AiState::Patrol;
+    e.max_hp = spec.max_hp;
+    e.hp = spec.max_hp;
+    e.agl_m = spec.flying ? std::max(8.0f, sp.agl_m) : 0.0f;
+
+    const float gy = terrain.height_at(sp.pos.x, sp.pos.y, true);
+    e.pos = glm::vec3(sp.pos.x, gy + e.agl_m, sp.pos.y);
+    e.prev_pos = e.pos;
+    e.vel = glm::vec3(0.0f);
+    e.yaw_deg = wrap_deg(static_cast<float>((slot_seed * 67) % 360));
+    e.prev_yaw_deg = e.yaw_deg;
+    e.fire_cooldown_s = spec.fire_interval_s * 0.5f;
+    e.patrol_phase_s = static_cast<float>(slot_seed) * 1.37f;
+
+    const std::size_t pcount = std::min(sp.patrol.size(), EnemyEntity::kMaxPatrolPoints);
+    e.patrol_count = static_cast<std::uint8_t>(pcount);
+    for (std::size_t j = 0; j < pcount; ++j) {
+        e.patrol_points[j] = sp.patrol[j];
+    }
+    if (e.patrol_count == 0) {
+        e.patrol_points[0] = sp.pos;
+        e.patrol_count = 1;
+    }
+    e.patrol_index = (e.patrol_count > 1) ? 1 : 0;
+}
+
+} // namespace
+
 void CombatSim::reset(const std::vector<EnemySpawnInput>& spawns, const TerrainField& terrain) {
     clear();
 
@@ -121,39 +159,36 @@ void CombatSim::reset(const std::vector<EnemySpawnInput>& spawns, const TerrainF
     for (std::size_t i = 0; i < count; ++i) {
         const EnemySpawnInput& sp = spawns[i];
         const EnemySpec& spec = specs_.get(sp.type);
-
-        EnemyEntity& e = enemies_[i];
-        e.active = true;
-        e.alive = true;
-        e.type = sp.type;
-        e.ai_state = AiState::Patrol;
-        e.max_hp = spec.max_hp;
-        e.hp = spec.max_hp;
-        e.agl_m = spec.flying ? std::max(8.0f, sp.agl_m) : 0.0f;
-
-        const float gy = terrain.height_at(sp.pos.x, sp.pos.y, true);
-        e.pos = glm::vec3(sp.pos.x, gy + e.agl_m, sp.pos.y);
-        e.prev_pos = e.pos;
-        e.vel = glm::vec3(0.0f);
-        e.yaw_deg = wrap_deg(static_cast<float>((i * 67) % 360));
-        e.prev_yaw_deg = e.yaw_deg;
-        e.fire_cooldown_s = spec.fire_interval_s * 0.5f;
-        e.patrol_phase_s = static_cast<float>(i) * 1.37f;
-
-        const std::size_t pcount = std::min(sp.patrol.size(), EnemyEntity::kMaxPatrolPoints);
-        e.patrol_count = static_cast<std::uint8_t>(pcount);
-        for (std::size_t j = 0; j < pcount; ++j) {
-            e.patrol_points[j] = sp.patrol[j];
-        }
-        if (e.patrol_count == 0) {
-            e.patrol_points[0] = sp.pos;
-            e.patrol_count = 1;
-        }
-        e.patrol_index = (e.patrol_count > 1) ? 1 : 0;
-
+        init_enemy_slot(enemies_[i], i, sp, spec, terrain);
         ++enemies_alive_;
         ++enemies_total_;
     }
+}
+
+bool CombatSim::spawn_runtime_enemy(EnemyType type, glm::vec2 xz, float agl_m,
+                                    const TerrainField& terrain) {
+    int chosen = -1;
+    for (std::size_t i = 0; i < kMaxEnemies; ++i) {
+        if (!enemies_[i].active || !enemies_[i].alive) {
+            chosen = static_cast<int>(i);
+            if (!enemies_[i].active) {
+                break;
+            }
+        }
+    }
+    if (chosen < 0) {
+        return false;
+    }
+    EnemySpawnInput sp{};
+    sp.type = type;
+    sp.pos = xz;
+    sp.agl_m = agl_m;
+    const EnemySpec& spec = specs_.get(type);
+    init_enemy_slot(enemies_[static_cast<std::size_t>(chosen)],
+                    static_cast<std::size_t>(enemies_total_), sp, spec, terrain);
+    ++enemies_alive_;
+    ++enemies_total_;
+    return true;
 }
 
 glm::vec3 CombatSim::enemy_center(const EnemyEntity& e) const {
@@ -378,8 +413,9 @@ void CombatSim::update_enemies(float dt, const HelicopterState& heli, const Terr
         e.fire_cooldown_s = std::max(0.0f, e.fire_cooldown_s - dt);
         e.patrol_phase_s += dt;
 
-        if (e.type == EnemyType::Drone) {
-            e.rotor_deg = wrap_deg(e.rotor_deg + 960.0f * dt);
+        if (e.type == EnemyType::Drone || e.type == EnemyType::EnemyHeli) {
+            e.rotor_deg =
+                wrap_deg(e.rotor_deg + (e.type == EnemyType::EnemyHeli ? 820.0f : 960.0f) * dt);
         }
 
         const EnemySpec& spec = specs_.get(e.type);
@@ -387,8 +423,8 @@ void CombatSim::update_enemies(float dt, const HelicopterState& heli, const Terr
         const glm::vec3 to_player = heli.pos - my_center;
         const float dist_to_player = glm::length(to_player);
 
-        const float alert_radius = (e.type == EnemyType::Drone)
-                                       ? std::max(spec.range_m * 1.75f, 55.0f)
+        const float alert_radius = (e.type == EnemyType::Drone || e.type == EnemyType::EnemyHeli)
+                                       ? std::max(spec.range_m * 1.75f, 65.0f)
                                        : spec.range_m * 1.35f;
 
         if (!player_targetable) {
@@ -442,8 +478,9 @@ void CombatSim::update_enemies(float dt, const HelicopterState& heli, const Terr
                 }
                 e.pos.y = terrain.height_at(e.pos.x, e.pos.z, true);
                 e.turret_pitch_deg = 0.0f;
-            } else if (e.type == EnemyType::Drone) {
+            } else if (e.type == EnemyType::Drone || e.type == EnemyType::EnemyHeli) {
                 glm::vec2 target_xz(e.pos.x, e.pos.z);
+                const float orbit_r = (e.type == EnemyType::EnemyHeli) ? 18.0f : 7.0f;
                 if (e.patrol_count > 1) {
                     const glm::vec2 wp = e.patrol_points[e.patrol_index];
                     const glm::vec2 delta = wp - glm::vec2(e.pos.x, e.pos.z);
@@ -454,8 +491,8 @@ void CombatSim::update_enemies(float dt, const HelicopterState& heli, const Terr
                     target_xz = e.patrol_points[e.patrol_index];
                 } else {
                     const glm::vec2 center = e.patrol_points[0];
-                    target_xz = center + glm::vec2(std::cos(e.patrol_phase_s * 0.65f) * 7.0f,
-                                                   std::sin(e.patrol_phase_s * 0.65f) * 7.0f);
+                    target_xz = center + glm::vec2(std::cos(e.patrol_phase_s * 0.65f) * orbit_r,
+                                                   std::sin(e.patrol_phase_s * 0.65f) * orbit_r);
                 }
                 const glm::vec2 delta = target_xz - glm::vec2(e.pos.x, e.pos.z);
                 const float dlen = std::hypot(delta.x, delta.y);
@@ -474,7 +511,8 @@ void CombatSim::update_enemies(float dt, const HelicopterState& heli, const Terr
         } else {
             // Alert or Attack: track player
             const float desired_yaw = yaw_from_dir_xz(to_player.x, to_player.z);
-            const float turn_spd = (e.type == EnemyType::Drone) ? 220.0f : 150.0f;
+            const float turn_spd =
+                (e.type == EnemyType::Drone || e.type == EnemyType::EnemyHeli) ? 200.0f : 150.0f;
             e.yaw_deg = turn_angle_deg(e.yaw_deg, desired_yaw, turn_spd * dt);
 
             const float horiz_dist = std::max(0.1f, std::hypot(to_player.x, to_player.z));
@@ -483,13 +521,15 @@ void CombatSim::update_enemies(float dt, const HelicopterState& heli, const Terr
 
             if (e.type == EnemyType::AaTank) {
                 e.pos.y = terrain.height_at(e.pos.x, e.pos.z, true);
-            } else if (e.type == EnemyType::Drone) {
+            } else if (e.type == EnemyType::Drone || e.type == EnemyType::EnemyHeli) {
                 const glm::vec2 horiz(to_player.x, to_player.z);
                 const float hlen = std::hypot(horiz.x, horiz.y);
+                const float max_ring = (e.type == EnemyType::EnemyHeli) ? 45.0f : 20.0f;
+                const float min_ring = (e.type == EnemyType::EnemyHeli) ? 26.0f : 12.0f;
                 glm::vec2 move_dir(0.0f);
-                if (hlen > 20.0f) {
+                if (hlen > max_ring) {
                     move_dir = horiz / hlen;
-                } else if (hlen > 1.0f && hlen < 12.0f) {
+                } else if (hlen > 1.0f && hlen < min_ring) {
                     move_dir = -horiz / hlen;
                 } else if (hlen > 1.0f) {
                     // Strafe tangentially around player
@@ -499,22 +539,32 @@ void CombatSim::update_enemies(float dt, const HelicopterState& heli, const Terr
                 e.pos.z += move_dir.y * spec.speed_mps * dt;
 
                 const float gy = terrain.height_at(e.pos.x, e.pos.z, true);
-                const float target_y = std::max(gy + 5.0f, heli.pos.y + 1.5f);
+                const float min_alt = (e.type == EnemyType::EnemyHeli) ? 10.0f : 5.0f;
+                const float target_y = std::max(gy + min_alt, heli.pos.y + 2.0f);
                 e.pos.y += (target_y - e.pos.y) * std::min(1.0f, 3.5f * dt);
             }
 
             if (e.ai_state == AiState::Attack && player_targetable && e.fire_cooldown_s <= 0.0f &&
                 dist_to_player <= spec.range_m) {
                 e.fire_cooldown_s = spec.fire_interval_s;
+                ++e.fire_count;
 
                 const glm::vec3 muzzle =
-                    my_center + safe_normalize(to_player, {0.0f, 1.0f, 0.0f}) * 1.4f;
-                const glm::vec3 shot_dir = apply_cone_spread(
-                    safe_normalize(heli.pos - muzzle, {0.0f, 0.0f, -1.0f}), 3.2f, rng);
-                const float proj_speed = 65.0f;
-                spawn_projectile(false, ProjectileKind::EnemyTracer, muzzle, shot_dir * proj_speed,
-                                 spec.damage, 2.2f, -1);
-                particles.emit_muzzle_flash(muzzle, shot_dir * proj_speed, rng);
+                    my_center + safe_normalize(to_player, {0.0f, 1.0f, 0.0f}) * 1.6f;
+                if (e.type == EnemyType::EnemyHeli && (e.fire_count % 3) == 0) {
+                    const glm::vec3 launch_dir =
+                        safe_normalize(heli.pos - muzzle, {0.0f, 0.0f, -1.0f});
+                    spawn_projectile(false, ProjectileKind::Missile, muzzle, launch_dir * 28.0f,
+                                     spec.damage * 1.5f, 4.5f, -1);
+                    particles.emit_muzzle_flash(muzzle, launch_dir * 28.0f, rng);
+                } else {
+                    const glm::vec3 shot_dir = apply_cone_spread(
+                        safe_normalize(heli.pos - muzzle, {0.0f, 0.0f, -1.0f}), 3.2f, rng);
+                    const float proj_speed = 65.0f;
+                    spawn_projectile(false, ProjectileKind::EnemyTracer, muzzle,
+                                     shot_dir * proj_speed, spec.damage, 2.2f, -1);
+                    particles.emit_muzzle_flash(muzzle, shot_dir * proj_speed, rng);
+                }
             }
         }
     }

@@ -62,6 +62,9 @@ std::optional<EnemyType> parse_enemy_type(const std::string& name) {
     if (name == "drone") {
         return EnemyType::Drone;
     }
+    if (name == "enemy_heli") {
+        return EnemyType::EnemyHeli;
+    }
     return std::nullopt;
 }
 
@@ -86,6 +89,7 @@ Result<EnemySpecTable> load_enemy_specs(const std::string& json_path) {
         {"turret", EnemyType::Turret},
         {"aa_tank", EnemyType::AaTank},
         {"drone", EnemyType::Drone},
+        {"enemy_heli", EnemyType::EnemyHeli},
     };
 
     for (const auto& m : kMappings) {

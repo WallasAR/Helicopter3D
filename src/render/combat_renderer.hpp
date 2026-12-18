@@ -38,6 +38,8 @@ class CombatRenderer {
     Mesh tank_turret_mesh_;
     Mesh drone_body_mesh_;
     Mesh drone_rotor_mesh_;
+    Mesh enemy_heli_body_mesh_;
+    Mesh enemy_heli_rotor_mesh_;
     Mesh missile_mesh_;
 
     bool initialized_ = false;

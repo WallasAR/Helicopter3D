@@ -18,6 +18,7 @@ enum class EnemyType : std::uint8_t {
     Turret = 0,
     AaTank = 1,
     Drone = 2,
+    EnemyHeli = 3,
 };
 
 enum class AiState : std::uint8_t {
@@ -40,7 +41,7 @@ struct EnemySpec {
 };
 
 struct EnemySpecTable {
-    std::array<EnemySpec, 3> specs{};
+    std::array<EnemySpec, 4> specs{};
 
     static EnemySpecTable defaults();
     const EnemySpec& get(EnemyType type) const {
@@ -124,6 +125,7 @@ struct EnemyEntity {
     std::array<glm::vec2, kMaxPatrolPoints> patrol_points{};
     std::uint8_t patrol_count = 0;
     std::uint8_t patrol_index = 0;
+    std::uint8_t fire_count = 0;
 };
 
 struct CombatInput {
@@ -172,6 +174,8 @@ class CombatSim {
 
     void clear();
     void reset(const std::vector<EnemySpawnInput>& spawns, const TerrainField& terrain);
+    bool spawn_runtime_enemy(EnemyType type, glm::vec2 xz, float agl_m,
+                             const TerrainField& terrain);
 
     CombatStepEvents step(float dt, const CombatInput& input, HelicopterState& heli,
                           const TerrainField& terrain, ParticlePool& particles, Prng& rng);
